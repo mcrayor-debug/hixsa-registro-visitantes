@@ -1,5 +1,12 @@
 # Historial de versiones
 
+## 4.3.1 (noviembre 2026)
+
+### Correcciones
+- Recuperar contraseña: el aviso salía con el estilo de error; ahora es verde.
+- Espera de 60 segundos entre envíos (Supabase también lo limita) y botón que explica que el envío puede tardar.
+- Si Supabase no puede enviar el correo de recuperación, se registra en *Bitácora → Incidencias* con la causa probable (en pantalla el mensaje no cambia, para no revelar qué correos tienen cuenta).
+
 ## 4.3.0 (noviembre 2026)
 
 ### Seguridad

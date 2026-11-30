@@ -56,6 +56,27 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
+  if (accion === "fallo_recuperacion") {
+    // Supabase no pudo enviar el correo de recuperación: se registra para el administrador (límite 20 por hora por IP)
+    const correo = corto(p?.correo, 254).trim().toLowerCase();
+    if (!EMAIL_RE.test(correo)) return json({ ok: true });
+    if (ip) {
+      const { count } = await db.from("incidencias").select("id", { count: "exact", head: true }).eq("tipo", "aplicacion")
+        .eq("contexto->>ip", ip).gte("created_at", new Date(Date.now() - 3600e3).toISOString());
+      if ((count ?? 0) >= 20) return json({ ok: true });
+    }
+    const estado = Number(p?.estado ?? 0);
+    const mensaje = corto(p?.mensaje, 200);
+    const causa = estado === 429 || /seconds|rate limit/i.test(mensaje)
+      ? "Límite de Supabase: solo se permite un enlace por minuto para el mismo correo (y pocos por hora sin SMTP propio)."
+      : /smtp|sending|email/i.test(mensaje) || estado >= 500
+        ? "El correo no salió: falta configurar el SMTP propio en Supabase (Authentication → Emails → SMTP Settings) o Resend lo rechazó (dominio de envío no verificado o llave incorrecta)."
+        : "Supabase rechazó la solicitud. Revisa Authentication → Logs.";
+    await incidencia(db, { tipo: "aplicacion", severidad: "aviso", correo, titulo: `No se pudo enviar el correo de recuperación a ${correo}`,
+      detalle: `${estado ? `HTTP ${estado}: ` : ""}${mensaje}`, causa, contexto });
+    return json({ ok: true });
+  }
+
   if (accion === "exportacion") {
     const yo = await usuarioActivo(req, db);
     if (!yo) return json({ error: "Inicia sesión para continuar." }, 401);
