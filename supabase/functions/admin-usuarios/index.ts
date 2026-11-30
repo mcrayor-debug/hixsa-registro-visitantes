@@ -6,11 +6,12 @@
 // =====================================================================
 import { json, leerJson, prepararPeticion } from "../_shared/http.ts";
 import { clienteServicio } from "../_shared/supabase.ts";
-import { esSuperadmin, registrarCambio, tienePermiso, usuarioActivo } from "../_shared/auth.ts";
+import { esSuperadmin, registrarCambio, tienePermiso, usuarioActivo, verificacionReciente } from "../_shared/auth.ts";
 import { EMAIL_RE } from "../_shared/correo.ts";
+import { validarContrasena } from "../_shared/contrasenas.ts";
 
 interface Peticion {
-  accion?: "listar" | "crear" | "actualizar" | "eliminar";
+  accion?: "listar" | "crear" | "actualizar" | "eliminar" | "transferir_principal" | "restablecer_mfa";
   id?: string;
   email?: string;
   nombre?: string;
@@ -19,6 +20,8 @@ interface Peticion {
   celular?: string | null;
   foto_path?: string | null;
   restablecer_password?: boolean;
+  password?: string;
+  debe_cambiar?: boolean;
 }
 
 /** Contraseña temporal legible de 14 caracteres (sin caracteres ambiguos). */
@@ -44,15 +47,22 @@ Deno.serve(async (req) => {
       .eq("rol", "superadmin").eq("activo", true);
     return count ?? 0;
   };
+  const { data: cfgPrincipal } = await db.from("configuracion").select("superadmin_principal").eq("id", 1).maybeSingle();
+  const principal = cfgPrincipal?.superadmin_principal as string | null;
   const rolExiste = async (rol: string) =>
     Boolean((await db.from("roles").select("id").eq("id", rol).maybeSingle()).data);
 
   // ---------- listar ----------
   if (p.accion === "listar") {
     const { data, error } = await db.from("perfiles")
-      .select("id, email, nombre, rol, activo, celular, foto_path, created_at").order("created_at", { ascending: true });
+      .select("id, email, nombre, rol, activo, celular, foto_path, debe_cambiar_password, created_at").order("created_at", { ascending: true });
     if (error) return json({ error: "No se pudo leer la lista de usuarios." }, 500);
-    return json({ usuarios: data });
+    // Estado de la verificación en dos pasos de cada usuario
+    const usuarios = await Promise.all((data ?? []).map(async (u) => {
+      const { data: f } = await db.auth.admin.mfa.listFactors({ userId: u.id });
+      return { ...u, principal: u.id === principal, mfa: (f?.factors ?? []).some((x: { status: string }) => x.status === "verified") };
+    }));
+    return json({ usuarios, principal });
   }
 
   // ---------- crear ----------
@@ -71,7 +81,7 @@ Deno.serve(async (req) => {
       const existe = /already|registered|exists/i.test(error?.message ?? "");
       return json({ error: existe ? "Ya existe un usuario con ese correo." : "No se pudo crear el usuario." }, existe ? 409 : 500);
     }
-    const nuevo = { id: creado.user.id, email, nombre, rol, activo: true };
+    const nuevo = { id: creado.user.id, email, nombre, rol, activo: true, debe_cambiar_password: true };
     const { error: errPerfil } = await db.from("perfiles").insert(nuevo);
     if (errPerfil) {
       await db.auth.admin.deleteUser(creado.user.id); // no dejar usuarios sin perfil
@@ -90,8 +100,33 @@ Deno.serve(async (req) => {
     return json({ error: "Solo un SUPERADMIN puede modificar a otro SUPERADMIN." }, 403);
   }
 
+  const esPrincipal = objetivo.id === principal;
+
+  // ---------- transferir el rol de SUPERADMIN principal ----------
+  if (p.accion === "transferir_principal") {
+    if (yo.id !== principal) return json({ error: "Solo el SUPERADMIN principal puede transferir el rol." }, 403);
+    if (!verificacionReciente(req)) return json({ error: "Confirma tu identidad para continuar.", requiere_verificacion: true }, 428);
+    if (esYo) return json({ error: "Ya eres el SUPERADMIN principal." }, 422);
+    if (objetivo.rol !== "superadmin" || !objetivo.activo) return json({ error: "El nuevo principal debe ser un SUPERADMIN activo." }, 422);
+    const { error } = await db.from("configuracion").update({ superadmin_principal: objetivo.id }).eq("id", 1);
+    if (error) return json({ error: "No se pudo transferir el rol." }, 500);
+    await registrarCambio(db, yo, "configuracion", "transferencia", objetivo.id, { superadmin_principal: yo.email }, { superadmin_principal: objetivo.email });
+    return json({ ok: true });
+  }
+
+  // ---------- restablecer la verificación en dos pasos (el usuario la vuelve a configurar al entrar) ----------
+  if (p.accion === "restablecer_mfa") {
+    if (!esSuperadmin(yo)) return json({ error: "Solo un SUPERADMIN puede restablecer la verificación en dos pasos." }, 403);
+    if (esYo) return json({ error: "Tu propia verificación se administra en Mi perfil." }, 422);
+    const { data: f } = await db.auth.admin.mfa.listFactors({ userId: objetivo.id });
+    for (const factor of f?.factors ?? []) await db.auth.admin.mfa.deleteFactor({ id: factor.id, userId: objetivo.id });
+    await registrarCambio(db, yo, "perfiles", "mfa", objetivo.id, null, { usuario: objetivo.email, mfa: "restablecida" });
+    return json({ ok: true, factores: f?.factors?.length ?? 0 });
+  }
+
   // ---------- eliminar ----------
   if (p.accion === "eliminar") {
+    if (esPrincipal) return json({ error: "Es el SUPERADMIN principal: primero transfiere el rol a otro SUPERADMIN." }, 422);
     if (!esSuperadmin(yo)) return json({ error: "Solo un SUPERADMIN puede eliminar usuarios." }, 403);
     if (esYo) return json({ error: "No puedes eliminar tu propio usuario." }, 422);
     if (objetivo.rol === "superadmin" && objetivo.activo && (await superadminsActivos()) <= 1) {
@@ -107,6 +142,13 @@ Deno.serve(async (req) => {
   if (p.accion === "actualizar") {
     if (esYo && (p.activo === false || (p.rol && p.rol !== objetivo.rol))) {
       return json({ error: "No puedes cambiar tu propio rol ni desactivarte." }, 422);
+    }
+    if (esPrincipal && (p.activo === false || (p.rol && p.rol !== "superadmin"))) {
+      return json({ error: "Es el SUPERADMIN principal: primero transfiere el rol a otro SUPERADMIN." }, 422);
+    }
+    if (p.password !== undefined) {
+      const err = validarContrasena(String(p.password), { nombre: objetivo.nombre, email: objetivo.email });
+      if (err) return json({ error: err }, 422);
     }
     const cambios: Record<string, unknown> = {};
     if (p.rol !== undefined && p.rol !== objetivo.rol) {
@@ -164,13 +206,17 @@ Deno.serve(async (req) => {
     if (p.restablecer_password) {
       password = passwordTemporal();
       authCambios.password = password;
+      await db.from("perfiles").update({ debe_cambiar_password: true }).eq("id", objetivo.id);
+    } else if (p.password) {
+      authCambios.password = String(p.password);
+      await db.from("perfiles").update({ debe_cambiar_password: p.debe_cambiar !== false }).eq("id", objetivo.id);
     }
     if (Object.keys(authCambios).length) {
       const { error } = await db.auth.admin.updateUserById(objetivo.id, authCambios);
       if (error) return json({ error: "Se actualizó el perfil, pero no la cuenta de acceso." }, 500);
     }
     await registrarCambio(db, yo, "perfiles", "edicion", objetivo.id, objetivo,
-      { ...objetivo, ...cambios, ...(password ? { password: "(restablecida)" } : {}) });
+      { ...objetivo, ...cambios, ...(password || p.password ? { password: "(cambiada por un administrador)" } : {}) });
     return json({ ok: true, password_temporal: password });
   }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { usePaginacion } from '../../lib/paginacion.jsx';
+import { verificarExportacion } from '../../lib/seguridad.js';
 import { supabase, consultaVisitas } from '../../lib/supabase.js';
 import { fmtFechaHora, fmtHora, rangoPeriodo } from '../../lib/formato.js';
 import { puedeExportar } from '../../lib/permisos.js';
@@ -39,7 +40,8 @@ export default function ConsultaSeguridad({ perfil }) {
     x.resultado === 'autorizado' ? 'Autorizado' : 'Rechazado', x.usuario_email ?? 'Sistema', x.autorizacion_motivo ?? ''];
   const columnas = ['Fecha', 'Folio', 'Visitante', 'Motivo', 'Resultado', 'Usuario', 'Motivo de autorización'];
 
-  function csvLog() {
+  async function csvLog() {
+    if (!(await verificarExportacion({ formato: 'CSV', descripcion: `Log de auditoría ${periodo.desde} a ${periodo.hasta}`, registros: intentos.length }))) return;
     const celda = (s) => `"${(/^[=+\-@]/.test(String(s)) ? `'${s}` : String(s)).replace(/"/g, '""')}"`;
     const csv = '\uFEFF' + [columnas.map(celda).join(','), ...(intentos ?? []).map((x) => filaIntento(x).map(celda).join(','))].join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -47,6 +49,7 @@ export default function ConsultaSeguridad({ perfil }) {
     document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   }
   async function pdfLog() {
+    if (!(await verificarExportacion({ formato: 'PDF', descripcion: `Log de auditoría ${periodo.desde} a ${periodo.hasta}`, registros: intentos.length }))) return;
     try {
       const { crearPdf } = await import('../../lib/pdf.js');
       const doc = await crearPdf({ titulo: 'Log de auditoría de accesos', subtitulo: `Periodo: ${periodo.desde} a ${periodo.hasta}. Generado por ${perfil.nombre}.`,

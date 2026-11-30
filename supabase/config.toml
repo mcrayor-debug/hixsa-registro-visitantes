@@ -47,3 +47,9 @@ verify_jwt = false
 
 [functions.respaldos]
 verify_jwt = false
+
+[functions.reporte-enlace]
+verify_jwt = false
+
+[functions.registrar-evento]
+verify_jwt = false

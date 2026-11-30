@@ -7,6 +7,9 @@ import { Dialogo, Mensaje, useToast } from '../ui.jsx';
 import { BotonIcono, Icono } from '../iconos.jsx';
 import Avatar from '../Avatar.jsx';
 import { quitarFotoUsuario, subirFotoUsuario } from '../../lib/usuarios.js';
+import CampoContrasena from '../CampoContrasena.jsx';
+import { evaluarContrasena } from '../../lib/contrasenas.js';
+import { confirmarIdentidad } from '../../lib/seguridad.js';
 
 export default function Usuarios({ perfil }) {
   const [usuarios, setUsuarios] = useState([]);
@@ -15,6 +18,7 @@ export default function Usuarios({ perfil }) {
   const [error, setError] = useState('');
   const [cred, setCred] = useState(null);
   const [editar, setEditar] = useState(null);
+  const [principal, setPrincipal] = useState(null);
   const toast = useToast();
   const pag = usePaginacion(usuarios, 25);
   const soySuper = esSuperadmin(perfil);
@@ -26,6 +30,7 @@ export default function Usuarios({ perfil }) {
     ]);
     setRoles(r ?? []);
     setUsuarios(lista.usuarios ?? []);
+    setPrincipal(lista.principal ?? null);
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
   const rolesAsignables = roles.filter((r) => r.id !== 'superadmin' || soySuper);
@@ -70,7 +75,10 @@ export default function Usuarios({ perfil }) {
               const protegido = u.rol === 'superadmin' && !soySuper;
               return (
                 <tr key={u.id}>
-                  <td><div className="persona"><Avatar usuario={u} tamano={36} /><span><strong>{u.nombre}</strong>{yo && ' (tú)'}<br /><span className="muted small">{u.email}{u.celular ? ` · ${u.celular}` : ''}</span></span></div></td>
+                  <td><div className="persona"><Avatar usuario={u} tamano={36} /><span><strong>{u.nombre}</strong>{yo && ' (tú)'}<br /><span className="muted small">{u.email}{u.celular ? ` · ${u.celular}` : ''}</span>
+                    <span className="insignias">{u.principal && <span className="pill aviso">SUPERADMIN principal</span>}
+                      <span className={`pill ${u.mfa ? 'ok' : ['superadmin', 'admin'].includes(u.rol) ? 'error' : ''}`}>{u.mfa ? 'Dos pasos activa' : 'Sin dos pasos'}</span>
+                      {u.debe_cambiar_password && <span className="pill">Cambiará su contraseña</span>}</span></span></div></td>
                   <td>
                     <select aria-label={`Rol de ${u.nombre}`} value={u.rol} disabled={yo || protegido}
                       onChange={(e) => accion(u, { accion: 'actualizar', rol: e.target.value }, 'Rol actualizado.')}>
@@ -79,8 +87,8 @@ export default function Usuarios({ perfil }) {
                   </td>
                   <td><span className={`pill ${u.activo ? 'ok' : 'error'}`}>{u.activo ? 'Activo' : 'Inactivo'}</span></td>
                   <td className="acciones-fila">
-                    {!protegido && <BotonIcono icono="editar" texto="Editar datos" onClick={() => { setError(''); setEditar({ id: u.id, nombre: u.nombre, email: u.email, celular: u.celular ?? '', foto_path: u.foto_path, foto: null }); }} />}
-                    {!yo && !protegido && <>
+                    {!protegido && <BotonIcono icono="editar" texto="Editar datos" onClick={() => { setError(''); setEditar({ id: u.id, nombre: u.nombre, email: u.email, celular: u.celular ?? '', foto_path: u.foto_path, foto: null, rol: u.rol, activo: u.activo, mfa: u.mfa, principal: u.principal, password: '', debeCambiar: true }); }} />}
+                    {!yo && !protegido && !u.principal && <>
                       <BotonIcono icono={u.activo ? 'ocultar' : 'mostrar'} texto={u.activo ? 'Desactivar' : 'Activar'}
                         onClick={() => accion(u, { accion: 'actualizar', activo: !u.activo }, u.activo ? 'Usuario desactivado.' : 'Usuario activado.')} />
                       <BotonIcono icono="llave" texto="Generar contraseña temporal"
@@ -117,9 +125,11 @@ export default function Usuarios({ perfil }) {
             e.preventDefault();
             if (editar.nombre.trim().length < 3) return setError('Escribe el nombre completo.');
             if (!EMAIL_RE.test(editar.email.trim())) return setError('Revisa el correo.');
+            if (editar.password && !evaluarContrasena(editar.password, editar).valida) return setError('La nueva contraseña aún no cumple todas las reglas.');
             try {
               const foto = editar.foto ? await subirFotoUsuario(editar.id, editar.foto) : undefined;
-              await invocar('admin-usuarios', { accion: 'actualizar', id: editar.id, nombre: editar.nombre, email: editar.email.trim().toLowerCase(), celular: editar.celular.trim() || null, foto_path: foto });
+              await invocar('admin-usuarios', { accion: 'actualizar', id: editar.id, nombre: editar.nombre, email: editar.email.trim().toLowerCase(), celular: editar.celular.trim() || null, foto_path: foto,
+                ...(editar.password ? { password: editar.password, debe_cambiar: editar.debeCambiar } : {}) });
               if (foto && editar.foto_path) await quitarFotoUsuario(editar.foto_path);
               setEditar(null); toast('Usuario actualizado.'); cargar();
             } catch (err) { setError(err.message); }
@@ -131,6 +141,27 @@ export default function Usuarios({ perfil }) {
                 <label className="btn btn-secondary btn-compact btn-icono"><Icono nombre="subir" /> {editar.foto ? editar.foto.name : 'Cambiar foto'}
                   <input type="file" accept="image/*" className="sr-only" onChange={(e) => setEditar({ ...editar, foto: e.target.files?.[0] ?? null })} /></label></div></div>
             <div className="field"><label htmlFor="ue-cel">Celular (opcional)</label><input id="ue-cel" type="tel" inputMode="tel" placeholder="55 1234 5678" value={editar.celular} onChange={(e) => setEditar({ ...editar, celular: e.target.value })} /></div>
+            <fieldset className="grupo-edicion">
+              <legend>Contraseña</legend>
+              <CampoContrasena id="ue-pass" etiqueta="Nueva contraseña (opcional)" valor={editar.password} onCambio={(v) => setEditar({ ...editar, password: v })} datos={editar} />
+              {editar.password && <label className="check"><input type="checkbox" checked={editar.debeCambiar} onChange={(e) => setEditar({ ...editar, debeCambiar: e.target.checked })} /><span>Pedir que la cambie al entrar</span></label>}
+            </fieldset>
+            {soySuper && editar.id !== perfil.id && editar.mfa && (
+              <button type="button" className="btn btn-secondary btn-compact" onClick={async () => {
+                if (!confirm(`¿Restablecer la verificación en dos pasos de ${editar.nombre}? Deberá configurarla de nuevo al entrar.`)) return;
+                try { await invocar('admin-usuarios', { accion: 'restablecer_mfa', id: editar.id }); toast('Verificación en dos pasos restablecida.'); setEditar(null); cargar(); } catch (err) { setError(err.message); }
+              }}>Restablecer verificación en dos pasos</button>
+            )}
+            {perfil.id === principal && editar.rol === 'superadmin' && editar.activo && !editar.principal && (
+              <div className="caja-principal">
+                <p><strong>SUPERADMIN principal</strong><br /><span className="small">Hoy lo eres tú. El principal no se puede desactivar ni borrar.</span></p>
+                <button type="button" className="btn btn-secondary btn-compact" onClick={async () => {
+                  if (!confirm(`¿Transferir el rol de SUPERADMIN principal a ${editar.nombre}? Tú seguirás siendo SUPERADMIN.`)) return;
+                  if (!(await confirmarIdentidad({ titulo: 'Confirma la transferencia', descripcion: `Nuevo principal: ${editar.nombre}` }))) return;
+                  try { await invocar('admin-usuarios', { accion: 'transferir_principal', id: editar.id }); toast(`${editar.nombre} es ahora el SUPERADMIN principal.`); setEditar(null); cargar(); } catch (err) { setError(err.message); }
+                }}>Transferir a este usuario</button>
+              </div>
+            )}
             <Mensaje>{error}</Mensaje>
             <div className="dialog-actions"><button className="btn btn-compact" type="submit">Guardar</button></div>
           </form>

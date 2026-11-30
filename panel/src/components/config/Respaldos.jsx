@@ -39,7 +39,7 @@ export default function Respaldos() {
   const cargar = useCallback(async () => {
     const { data } = await supabase.from('configuracion').select('respaldo_semanal, respaldo_mensual, respaldo_fotos').eq('id', 1).maybeSingle();
     setCfg(data);
-    try { const r = await invocar('respaldos', { accion: 'listar' }); setLista(r.respaldos); setTotal(r.total_bytes); } catch (e) { setError(e.message); }
+    try { const r = await invocar('respaldos', { accion: 'listar' }); setLista(r.respaldos ?? []); setTotal(r.total_bytes ?? 0); } catch (e) { setError(e.message); }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
 

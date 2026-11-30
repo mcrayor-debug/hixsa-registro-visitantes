@@ -139,6 +139,17 @@ async function cargarPublico() {
   // Logo configurado en el panel (si existe) para la bienvenida
   if (publico.logo_url) document.querySelectorAll('[data-logo="color"]').forEach((img) => { img.src = publico.logo_url; });
   pintarBienvenida();
+  // Pie de página: empresas del grupo (en modo auditoría, ninguna)
+  const pie = document.getElementById('pie-grupo');
+  if (pie) {
+    const grupo = publico.modo_auditoria ? [] : (publico.empresas ?? []).filter((e) => !e.es_principal);
+    pie.replaceChildren(...grupo.map((e) => {
+      const n = document.createElement(e.logo_url ? 'img' : 'span');
+      if (e.logo_url) { n.src = e.logo_url; n.alt = e.nombre; n.loading = 'lazy'; } else n.textContent = e.nombre;
+      return n;
+    }));
+    pie.hidden = !grupo.length;
+  }
   const H = horarioDe(els.fe.value);
   if (!esDiaHabil(els.fe.value) || els.he.value < H.apertura || els.he.value > H.ultima_entrada) horarioPorDefecto(); // ya con festivos y horario
   avisoEspecial();

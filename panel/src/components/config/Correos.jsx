@@ -11,13 +11,23 @@ export default function Correos({ recargar, perfil }) {
   const [probando, setProbando] = useState('');
   const [c, setC] = useState(null);
   const [dest, setDest] = useState('');
+  const [internos, setInternos] = useState('');
+  const [sinUsuario, setSinUsuario] = useState([]);
   const [error, setError] = useState('');
   const toast = useToast();
   useEffect(() => {
     supabase.from('configuracion').select('*').eq('id', 1).maybeSingle().then(({ data }) => {
       setC(data); setDest((data?.destinatarios_reporte ?? []).join('\n')); setCalendario((data?.correos_calendario ?? []).join('\n'));
+      setInternos((data?.destinatarios_reporte_todas ?? []).join('\n'));
+      revisarUsuarios([...(data?.destinatarios_reporte ?? []), ...(data?.destinatarios_reporte_todas ?? [])]);
     });
   }, []);
+  // Destinatarios sin usuario en el panel: no podrían abrir el enlace seguro de los reportes
+  async function revisarUsuarios(lista) {
+    if (!lista.length) return setSinUsuario([]);
+    const { data } = await supabase.rpc('correos_sin_usuario', { p_correos: lista });
+    setSinUsuario(data ?? []);
+  }
   if (!c) return <section className="card"><p className="muted">Cargando…</p></section>;
 
   async function guardar(e) {
@@ -28,6 +38,9 @@ export default function Correos({ recargar, perfil }) {
     const anticipacion = Number(c.minutos_anticipacion);
     if (recepcion && !EMAIL_RE.test(recepcion)) return setError('Revisa el correo de recepción.');
     const listaCal = listaCorreos(calendario);
+    const listaInt = listaCorreos(internos);
+    if (listaInt.length > 10) return setError('Máximo 10 destinatarios internos.');
+    if (listaInt.some((d) => !EMAIL_RE.test(d))) return setError(`Revisa estos correos internos: ${listaInt.filter((d) => !EMAIL_RE.test(d)).join(', ')}`);
     const malos = [...lista, ...listaCal].filter((d) => !EMAIL_RE.test(d));
     if (listaCal.length > 10) return setError('Máximo 10 correos de calendario.');
     if (malos.length) return setError(`Revisa estos correos: ${malos.join(', ')}`);
@@ -38,10 +51,11 @@ export default function Correos({ recargar, perfil }) {
     const cambios = {
       correo_recepcion: recepcion || null, copia_recepcion: c.copia_recepcion, avisar_anfitrion: c.avisar_anfitrion,
       destinatarios_reporte: lista, correos_calendario: listaCal, tolerancia_min: tolerancia, minutos_anticipacion: anticipacion, updated_at: new Date().toISOString(),
+      destinatarios_reporte_todas: listaInt, reporte_diario_principal: c.reporte_diario_principal !== false, reporte_diario_todas: Boolean(c.reporte_diario_todas),
     };
     const { error: err } = await supabase.from('configuracion').update(cambios).eq('id', 1);
     if (err) return setError(mensajeError(err, 'No se pudieron guardar los cambios.'));
-    setError(''); toast('Configuración guardada.'); recargar();
+    setError(''); toast('Configuración guardada.'); recargar(); revisarUsuarios([...lista, ...listaInt]);
   }
   return (
     <section className="card" aria-labelledby="correos-titulo">
@@ -53,7 +67,17 @@ export default function Correos({ recargar, perfil }) {
         <label className="check"><input type="checkbox" checked={c.avisar_anfitrion !== false} onChange={(e) => setC({ ...c, avisar_anfitrion: e.target.checked })} /><span>Avisar al anfitrión cuando llega su visita</span></label>
         <div className="field"><label htmlFor="c-dest">Destinatarios de los reportes</label>
           <textarea id="c-dest" rows={3} placeholder="Un correo por línea" value={dest} onChange={(e) => setDest(e.target.value)} />
-          <p className="hint">Se usan al enviar reportes y en los reportes automáticos. Máximo 10.</p></div>
+          <p className="hint">Se usan al enviar reportes y en los reportes automáticos. Máximo 10. Cada destinatario abre el reporte en el panel con su usuario.</p>
+          {sinUsuario.length > 0 && <p className="status aviso" role="status">Sin usuario en el panel (no podrán abrir el reporte): <strong>{sinUsuario.join(', ')}</strong>. Dalos de alta con el rol CONSULTA.</p>}</div>
+        <fieldset className="grupo-edicion">
+          <legend>Modo auditoría: reporte de todas las empresas</legend>
+          <div className="field"><label htmlFor="c-int">Destinatarios internos</label>
+            <textarea id="c-int" rows={2} placeholder="Un correo por línea" value={internos} onChange={(e) => setInternos(e.target.value)} />
+            <p className="hint">Reciben el reporte con <strong>todas las empresas</strong> mientras el modo auditoría está activo. Solo personal interno. Máximo 10.</p></div>
+          <p className="small muted">Reporte diario automático en modo auditoría:</p>
+          <label className="check"><input type="checkbox" checked={c.reporte_diario_principal !== false} onChange={(e) => setC({ ...c, reporte_diario_principal: e.target.checked })} /><span>Solo empresa principal, a los destinatarios</span></label>
+          <label className="check"><input type="checkbox" checked={Boolean(c.reporte_diario_todas)} onChange={(e) => setC({ ...c, reporte_diario_todas: e.target.checked })} /><span>Todas las empresas, a los destinatarios internos</span></label>
+        </fieldset>
         <div className="field"><label htmlFor="c-cal">Correos para Google Calendar</label>
           <textarea id="c-cal" rows={2} placeholder="Un correo por línea" value={calendario} onChange={(e) => setCalendario(e.target.value)} />
           <p className="hint">Reciben <strong>todas</strong> las visitas como invitación de calendario (.ics), junto con el correo de recepción, que se incluye automáticamente. Si el anfitrión rechaza, se cancela. Máximo 10.</p></div>

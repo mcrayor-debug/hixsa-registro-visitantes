@@ -3,8 +3,8 @@ import { supabase } from '../../lib/supabase.js';
 import { usePaginacion } from '../../lib/paginacion.jsx';
 import { fmtFechaHora, fmtHora } from '../../lib/formato.js';
 
-const TABLAS = { roles: 'Rol', empresas: 'Empresa', anfitriones: 'Anfitrión', anfitrion_empresas: 'Empresa de anfitrión', configuracion: 'Configuración', perfiles: 'Usuario', personas: 'Visitante', visitantes: 'Visitas', dias_festivos: 'Día festivo' };
-const ACCIONES = { alta: 'Alta', edicion: 'Edición', baja: 'Baja', reenvio: 'Reenvío de pase', invitacion: 'Nueva invitación', depuracion: 'Depuración', cancelacion: 'Cancelación', respaldo: 'Respaldo', restauracion: 'Restauración' };
+const TABLAS = { reportes_enviados: 'Reporte enviado', roles: 'Rol', empresas: 'Empresa', anfitriones: 'Anfitrión', anfitrion_empresas: 'Empresa de anfitrión', configuracion: 'Configuración', perfiles: 'Usuario', personas: 'Visitante', visitantes: 'Visitas', dias_festivos: 'Día festivo' };
+const ACCIONES = { alta: 'Alta', edicion: 'Edición', baja: 'Baja', reenvio: 'Reenvío de pase', invitacion: 'Nueva invitación', depuracion: 'Depuración', cancelacion: 'Cancelación', respaldo: 'Respaldo', restauracion: 'Restauración', apertura: 'Apertura de reporte', exportacion: 'Exportación', mfa: 'Verificación en dos pasos', contrasena: 'Contraseña', transferencia: 'Transferencia de SUPERADMIN principal' };
 const ORIGEN = { panel: 'Envío manual', automatico: 'Reporte automático', programado: 'Reporte automático', 'claude-code': 'Claude Code' };
 const POR_PAGINA = 25;
 const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(d);
@@ -44,7 +44,7 @@ export default function Bitacora() {
   }, [f, pagina]);
   useEffect(() => { cargar(); }, [cargar]);
   useEffect(() => {
-    supabase.from('bitacora_reportes').select('created_at, origen, destinatarios, total_registros').order('created_at', { ascending: false }).limit(300).then(({ data }) => setReportes(data ?? []));
+    supabase.from('bitacora_reportes').select('created_at, origen, destinatarios, total_registros, reporte_id, filtros').order('created_at', { ascending: false }).limit(300).then(({ data }) => setReportes(data ?? []));
   }, []);
   const cambiar = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setPagina(0); };
 
@@ -92,11 +92,63 @@ export default function Bitacora() {
           {!reportes.length && <li className="muted">Aún no se ha enviado ningún reporte.</li>}
           {pagRep.visibles.map((b, i) => (
             <li key={i}><span className="bit-fecha">{fmtFechaHora.format(new Date(b.created_at))}</span>
-              <span>{ORIGEN[b.origen] ?? b.origen}: {b.total_registros} visitas a {b.destinatarios.join(', ')}</span></li>
+              <span>{ORIGEN[b.origen] ?? b.origen}{b.filtros?.alcance === 'todas' ? ' (todas las empresas)' : b.filtros?.alcance === 'principal' ? ' (solo empresa principal)' : ''}: {b.total_registros} visitas a {b.destinatarios.join(', ')}
+                {b.reporte_id && <> · <a href={`#reporte=${b.reporte_id}`}>Ver</a></>}</span></li>
           ))}
         </ol>
         {pagRep.controles}
       </section>
+      <Incidencias />
     </div>
+  );
+}
+
+const TIPOS_INC = { fuera_horario: 'Fuera de horario', dispositivo_nuevo: 'Dispositivo nuevo', intento_fallido: 'Intento fallido', intentos_fallidos: 'Intentos fallidos', red: 'Red o Internet', aplicacion: 'Aplicación' };
+const SEVERIDAD = { critico: 'Sospechoso', aviso: 'Aviso', info: 'Informativo' };
+
+/** Incidencias: accesos fuera de horario o desde dispositivos nuevos, intentos fallidos, errores de red y de la aplicación. */
+function Incidencias() {
+  const [f, setF] = useState(() => ({ desde: ymd(new Date(Date.now() - 7 * 864e5)), hasta: ymd(new Date()), tipo: '' }));
+  const [pagina, setPagina] = useState(0);
+  const [filas, setFilas] = useState(null);
+  const [total, setTotal] = useState(0);
+  useEffect(() => {
+    setFilas(null);
+    let q = supabase.from('incidencias').select('*', { count: 'exact' })
+      .gte('created_at', `${f.desde}T00:00:00-06:00`).lte('created_at', `${f.hasta}T23:59:59.999-06:00`)
+      .order('created_at', { ascending: false }).range(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA - 1);
+    if (f.tipo) q = q.eq('tipo', f.tipo);
+    q.then(({ data, count }) => { setFilas(data ?? []); setTotal(count ?? 0); });
+  }, [f, pagina]);
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  const cambiar = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setPagina(0); };
+  return (
+    <section className="card incidencias" aria-labelledby="inc-titulo">
+      <h2 id="inc-titulo">Incidencias</h2>
+      <p className="muted small">Accesos fuera del horario de recepción o desde dispositivos nuevos, intentos fallidos de inicio de sesión, y errores de red o de la aplicación con su posible causa. Se conservan 90 días.</p>
+      <div className="filtros-grid filtros-bitacora">
+        <div className="field"><label htmlFor="in-desde">Desde</label><input id="in-desde" type="date" value={f.desde} onChange={cambiar('desde')} /></div>
+        <div className="field"><label htmlFor="in-hasta">Hasta</label><input id="in-hasta" type="date" value={f.hasta} onChange={cambiar('hasta')} /></div>
+        <div className="field"><label htmlFor="in-tipo">Tipo</label>
+          <select id="in-tipo" value={f.tipo} onChange={cambiar('tipo')}><option value="">Todos</option>{Object.entries(TIPOS_INC).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
+      </div>
+      {filas === null ? <p className="muted">Cargando…</p> : !filas.length ? <p className="vacio">Sin incidencias en estas fechas.</p> : (
+        <ul className="lista-incidencias">{filas.map((x) => (
+          <li key={x.id} className={`inc-${x.severidad}`}>
+            <span className="inc-tipo">{SEVERIDAD[x.severidad]}<br /><span className="small">{TIPOS_INC[x.tipo] ?? x.tipo}</span></span>
+            <span className="inc-cuando small">{fmtFechaHora.format(new Date(x.created_at))}{x.correo ? <><br />{x.correo}</> : null}</span>
+            <span><strong>{x.titulo}</strong>{x.causa && <><br /><span className="muted small">Posible causa: {x.causa}</span></>}
+              {x.contexto?.dispositivo && <><br /><span className="muted small">{x.contexto.dispositivo}{x.contexto.ip ? ` · IP ${x.contexto.ip}` : ''}{x.contexto.seccion ? ` · ${x.contexto.seccion}` : ''}</span></>}
+              {x.detalle && <><br /><span className="muted small mono">{x.detalle}</span></>}</span>
+          </li>
+        ))}</ul>
+      )}
+      {total > POR_PAGINA && <div className="paginacion">
+        <span className="muted small">{pagina * POR_PAGINA + 1}–{Math.min(total, (pagina + 1) * POR_PAGINA)} de {total}</span>
+        <span><button type="button" className="btn btn-secondary btn-compact" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</button>
+          <span className="small">Página {pagina + 1} de {paginas}</span>
+          <button type="button" className="btn btn-secondary btn-compact" disabled={pagina + 1 >= paginas} onClick={() => setPagina(pagina + 1)}>Siguiente</button></span>
+      </div>}
+    </section>
   );
 }

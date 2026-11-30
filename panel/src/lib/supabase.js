@@ -10,9 +10,20 @@ export async function invocar(nombre, body) {
   const { data, error } = await supabase.functions.invoke(nombre, { body });
   if (error) {
     let cuerpo = null;
+    const estado = error.context?.status;
     try { cuerpo = await error.context.json(); } catch { /* sin cuerpo */ }
+    // Errores de red y del servidor: mensaje en lenguaje normal y registro como incidencia
+    if (!cuerpo?.error && nombre !== 'registrar-evento') {
+      const { mensajeAmigable, reportarIncidencia } = await import('./errores.js');
+      const amigable = mensajeAmigable(error, estado);
+      if (amigable.tipo === 'red' || estado >= 500) reportarIncidencia({ ...amigable, detalle: `${nombre}: ${error.message}` });
+      const err = new Error(`${amigable.mensaje} ${amigable.causa}`);
+      err.estado = estado;
+      throw err;
+    }
     const err = new Error(cuerpo?.error ?? 'No se pudo completar la acción. Intenta de nuevo.');
     err.datos = cuerpo; // p. ej. ACCESO NO PERMITIDO con sus motivos
+    err.estado = estado;
     throw err;
   }
   return data;

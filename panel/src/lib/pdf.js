@@ -13,6 +13,8 @@ async function logoDataUrl() {
  * Crea el PDF. secciones: [{ titulo, columnas, filas, barras?: [{etiqueta, valor}] }]
  * Devuelve { descargar(nombre), base64() }.
  */
+import { textoMarcaAgua } from './seguridad.js';
+
 export async function crearPdf({ titulo, subtitulo, kpis = [], secciones = [], pie = '' }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
@@ -74,6 +76,7 @@ export async function crearPdf({ titulo, subtitulo, kpis = [], secciones = [], p
     doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
     doc.text(`HIXSA | Registro de visitas${pie ? ` | ${pie}` : ''}`, M, H - 20);
     doc.text(`Página ${i} de ${paginas}`, W - M, H - 20, { align: 'right' });
+    doc.text(textoMarcaAgua(), W / 2, H - 9, { align: 'center' }); // marca de agua en cada página
   }
   return {
     descargar: (nombre) => doc.save(nombre),

@@ -697,3 +697,55 @@ body.menu-abierto { overflow: hidden; }
   .envio-manual-campos > *, .envio-manual-campos select, .envio-manual-campos input, .envio-manual-campos .btn { flex: 0 0 auto !important; }
   .envio-manual-campos .envio-detalle { justify-content: flex-start; }
 }
+
+/* =====================================================================
+   v4.3.0: acceso con MFA, contraseñas, reportes por enlace, ayuda, incidencias
+   ===================================================================== */
+.acceso-card { max-width: 440px; }
+.acceso-salir { display: block; margin: 1rem auto 0; }
+.olvide { margin: -0.25rem 0 0.5rem; text-align: right; font-size: 0.875rem; }
+.codigo-mfa { font-size: 1.5rem !important; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.mfa-qr { display: grid; justify-items: center; gap: 0.5rem; margin: 0.75rem 0; padding: 0.75rem; background: #fff; border: 1px solid var(--hx-line); border-radius: var(--radius-field); }
+.mfa-qr img { width: 180px; height: 180px; image-rendering: pixelated; }
+.mfa-qr .mono { word-break: break-all; }
+.mfa-perfil { margin: 1rem 0; padding: 0.875rem; border: 1px solid var(--hx-line); border-radius: var(--radius-field); }
+.mfa-perfil p { margin: 0 0 0.5rem; }
+.contrasena-fila { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; }
+.contrasena-fila input { flex: 1 1 200px; font-family: var(--font-mono, monospace); }
+.contrasena-fila .btn { width: auto; }
+.fortaleza { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 0.5rem; }
+.fortaleza span { height: 5px; border-radius: 3px; background: var(--hx-line); }
+.fortaleza.nivel-1 span:nth-child(-n+1) { background: #C0392B; }
+.fortaleza.nivel-2 span:nth-child(-n+2) { background: #E0A800; }
+.fortaleza.nivel-3 span:nth-child(-n+3) { background: #1E8449; }
+.fortaleza.nivel-4 span { background: #1E8449; }
+.fortaleza-texto { margin: 0.25rem 0 0; font-weight: 600; }
+.fortaleza-texto.nivel-1 { color: #C0392B; } .fortaleza-texto.nivel-2 { color: #8A6400; } .fortaleza-texto.nivel-3, .fortaleza-texto.nivel-4 { color: #1E8449; }
+.reglas-contrasena { margin: 0.375rem 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.125rem 0.75rem; font-size: 0.8125rem; color: var(--hx-muted); }
+.reglas-contrasena li.ok { color: #1E8449; }
+.grupo-edicion { margin: 0.75rem 0; padding: 0.75rem 0.875rem; border: 1px solid var(--hx-line); border-radius: var(--radius-field); }
+.grupo-edicion legend { padding: 0 0.375rem; font-weight: 700; font-size: 0.875rem; }
+.caja-principal { margin-top: 0.75rem; padding: 0.75rem 0.875rem; background: #FFF6DB; border: 1px solid #E0A800; border-radius: var(--radius-field); }
+.caja-principal p { margin: 0 0 0.5rem; color: #6B4E00; }
+.insignias { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
+.insignias .pill { font-size: 0.6875rem; }
+.status.aviso { padding: 0.5rem 0.75rem; color: #6B4E00; background: #FFF6DB; border-radius: var(--radius-field); }
+.reporte-marco { width: 100%; height: min(60vh, 560px); border: 1px solid var(--hx-line); border-radius: var(--radius-field); background: #fff; }
+.reporte-archivos { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.ayuda-datos { display: grid; grid-template-columns: auto 1fr; gap: 0.375rem 1rem; margin: 0 0 1rem; }
+.ayuda-datos dt { color: var(--hx-muted); }
+.ayuda-datos dd { margin: 0; }
+.ayuda-sub { margin: 0 0 0.375rem; font-size: 0.9375rem; }
+.ayuda-novedades { margin: 0; padding-left: 1.125rem; display: grid; gap: 0.25rem; font-size: 0.9375rem; }
+.lista-incidencias { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.375rem; }
+.lista-incidencias li { display: grid; grid-template-columns: 110px 150px minmax(0, 1fr); gap: 0.75rem; padding: 0.625rem 0.75rem; border-radius: var(--radius-field); background: var(--hx-surface); font-size: 0.9375rem; }
+.lista-incidencias li.inc-critico { background: #FBEAE8; } .lista-incidencias li.inc-critico .inc-tipo { color: #A12A1E; }
+.lista-incidencias li.inc-aviso { background: #FFF6DB; } .lista-incidencias li.inc-aviso .inc-tipo { color: #6B4E00; }
+.inc-tipo { font-weight: 700; }
+.inc-cuando { color: var(--hx-muted); }
+.cal-acciones { display: flex; align-items: center; gap: 0.25rem; }
+.cal-sinc { width: auto; min-height: 34px; padding: 0 0.625rem; font-size: 0.8125rem; margin-right: 0.25rem; }
+@media (max-width: 640px) {
+  .lista-incidencias li { grid-template-columns: 1fr; gap: 0.25rem; }
+  .cal-cabecera { flex-wrap: wrap; gap: 0.5rem; }
+}

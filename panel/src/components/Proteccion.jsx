@@ -4,7 +4,11 @@ import { Component } from 'react';
 export default class Proteccion extends Component {
   constructor(props) { super(props); this.state = { error: null }; }
   static getDerivedStateFromError(error) { return { error }; }
-  componentDidCatch(error, info) { console.error('Error en la sección', this.props.nombre ?? '', error, info?.componentStack); }
+  componentDidCatch(error, info) {
+    console.error('Error en la sección', this.props.nombre ?? '', error, info?.componentStack);
+    import('../lib/errores.js').then(({ reportarIncidencia }) => reportarIncidencia({ tipo: 'aplicacion', mensaje: `No se pudo mostrar la sección ${this.props.nombre ?? ''}`,
+      causa: 'Error de la aplicación al dibujar la pantalla. Recargar suele resolverlo; si se repite, avisa al administrador.', detalle: String(error?.message ?? error) }));
+  }
   render() {
     if (!this.state.error) return this.props.children;
     return (

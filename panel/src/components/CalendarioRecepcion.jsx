@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { supabase, consultaVisitas } from '../lib/supabase.js';
+import { supabase, consultaVisitas, invocar } from '../lib/supabase.js';
+import { useToast } from './ui.jsx';
 import { fmtHora } from '../lib/formato.js';
 import { diaCDMX, hoyCDMX, mesDe, sumarDias, diaSemanaYmd } from '../../../supabase/functions/_shared/estadisticas.js';
 
@@ -8,6 +9,8 @@ const nivel = (n) => (n >= 9 ? 'muchas' : n >= 4 ? 'normal' : n >= 1 ? 'pocas' :
 
 /** Calendario mensual de Recepción: visitas por día (sin canceladas), festivos y fines de semana. */
 export default function CalendarioRecepcion({ onElegir }) {
+  const toast = useToast();
+  const [sincronizando, setSincronizando] = useState(false);
   const hoy = hoyCDMX();
   const [mes, setMes] = useState(hoy.slice(0, 7));
   const [visitas, setVisitas] = useState([]);
@@ -39,7 +42,11 @@ export default function CalendarioRecepcion({ onElegir }) {
     <section className="card calendario-recepcion" aria-labelledby="cal-rec-titulo">
       <div className="cal-cabecera">
         <h2 id="cal-rec-titulo">{MESES[m - 1].replace(/^./, (c) => c.toUpperCase())} {y}</h2>
-        <span>
+        <span className="cal-acciones">
+          <button type="button" className="btn btn-secondary btn-compact btn-icono cal-sinc" disabled={sincronizando} aria-busy={sincronizando} title="Envía a recepción y a los correos de calendario las invitaciones de las visitas próximas"
+            onClick={async () => { setSincronizando(true); try { const r = await invocar('reenviar-pase', { accion: 'sincronizar_calendario' }); toast(`Calendario sincronizado: ${r.enviadas} de ${r.visitas} visitas próximas.`); } catch (e) { toast(e.message); } finally { setSincronizando(false); } }}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18M9 15l2 2 4-4" /></svg>
+            {sincronizando ? 'Sincronizando…' : 'Sincronizar próximas'}</button>
           <button type="button" className="icon-btn" aria-label="Mes anterior" onClick={() => cambiarMes(-1)}>‹</button>
           <button type="button" className="icon-btn" aria-label="Mes siguiente" onClick={() => cambiarMes(1)}>›</button>
         </span>
@@ -68,7 +75,8 @@ export default function CalendarioRecepcion({ onElegir }) {
         <span><i className="cal-muestra muchas" />9 o más</span><span><i className="cal-muestra festivo" />Festivo</span><span><i className="cal-muestra especial" />Horario especial</span>
       </div>
       <div className="cal-dia-lista">
-        <p className="cal-dia-titulo"><strong>{dd} de {MESES[dm - 1]}</strong> · {festivos[dia]?.tipo === 'inhabil' ? `Festivo: ${festivos[dia].nombre}`
+        <p className="cal-dia-titulo"><strong>{dd} de {MESES[dm - 1]}</strong> · {festivos[dia]?.tipo === 'inhabil' ? <><span className="pill error">Día inhábil</span> {festivos[dia].nombre}</>
+          : diaSemanaYmd(dia) >= 6 ? <><span className="pill error">Día inhábil</span> fin de semana · no se agendan visitas</>
           : `${festivos[dia] ? `${festivos[dia].nombre} (${festivos[dia].hora_inicio.slice(0, 5)} a ${festivos[dia].hora_fin.slice(0, 5)}) · ` : ''}${delDia.length} ${delDia.length === 1 ? 'visita' : 'visitas'}`}</p>
         <ul>{delDia.slice(0, 12).map((v) => (
           <li key={v.folio}><button type="button" className="cal-visita" onClick={() => onElegir(v.folio)}>

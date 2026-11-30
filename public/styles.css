@@ -610,3 +610,32 @@ body { font-size: 1.0625rem; }
 .link-btn:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
 
 .hint-especial { padding: 0.5rem 0.75rem; color: #6B4E00 !important; background: #FFF6DB; border-radius: var(--radius-field); font-weight: 600; }
+
+/* =====================================================================
+   v4.3.0: pie de página con la identidad de HIXSA (formulario, páginas públicas y panel)
+   ===================================================================== */
+.pie-hixsa { margin-top: 2.5rem; font-family: var(--font-body); }
+.pie-grupo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem 1.5rem; padding: 0.875rem 1.25rem; background: #F7F7F7; }
+.pie-grupo img { height: 22px; width: auto; }
+.pie-grupo span { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; color: #545454; }
+.pie-oscuro { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem 2rem; align-items: center; padding: 1.25rem 1.5rem 0.875rem; color: #fff; background: #0B2A5B; }
+.pie-logo { color: #fff; text-decoration: none; }
+.pie-logo img { display: block; height: 28px; width: auto; }
+.pie-logo span { display: block; margin-top: 0.25rem; font-size: 0.6875rem; color: #B5C7E3; }
+.pie-socios { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.875rem 1.5rem; }
+.pie-socios img { width: auto; display: block; }
+.pie-redes { display: flex; gap: 0.75rem; }
+.pie-redes a { display: inline-grid; place-items: center; width: 34px; height: 34px; color: #fff; border-radius: 50%; }
+.pie-redes a:hover { background: rgba(255, 255, 255, 0.12); }
+.pie-redes a:focus-visible, .pie-logo:focus-visible, .pie-legal a:focus-visible { outline: 2px solid #FFCD00; outline-offset: 2px; }
+.pie-leyenda { grid-column: 1 / -1; margin: 0; padding-top: 0.75rem; border-top: 1px solid rgba(255, 255, 255, 0.14); font-size: 0.75rem; line-height: 1.5; text-align: center; color: #B5C7E3; }
+.pie-legal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.25rem 1.5rem 0.75rem; font-size: 0.75rem; color: #B5C7E3; background: #0B2A5B; }
+.pie-legal a { color: #E6F1FB; }
+.pie-franja { display: grid; grid-template-columns: repeat(4, 1fr); height: 4px; }
+.pie-franja span:nth-child(1) { background: #0047BA; } .pie-franja span:nth-child(2) { background: #00A9E0; }
+.pie-franja span:nth-child(3) { background: #F38A00; } .pie-franja span:nth-child(4) { background: #FFCD00; }
+@media (max-width: 760px) {
+  .pie-oscuro { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .pie-logo { display: flex; flex-direction: column; align-items: center; }
+  .pie-legal { justify-content: center; text-align: center; }
+}

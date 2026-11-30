@@ -1,3 +1,4 @@
+import { textoMarcaAgua } from './seguridad.js';
 export const TZ = 'America/Mexico_City';
 export const OFFSET = '-06:00'; // CDMX no usa horario de verano desde 2022
 
@@ -86,7 +87,7 @@ export function descargarCsv(filas, nombre) {
   const cuerpo = filas.map((f) => COLS_CSV.map(([k]) =>
     celda(FECHAS.has(k) ? (f[k] ? fmtCsv.format(new Date(f[k])) : '') : k === 'empresa_visita' ? f.empresas?.nombre
       : typeof f[k] === 'boolean' ? (f[k] ? 'Sí' : 'No') : f[k])).join(','));
-  const csv = '\uFEFF' + [COLS_CSV.map(([, t]) => celda(t)).join(','), ...cuerpo].join('\r\n');
+  const csv = '\uFEFF' + [COLS_CSV.map(([, t]) => celda(t)).join(','), ...cuerpo, celda(textoMarcaAgua())].join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: nombre });
   document.body.append(a);

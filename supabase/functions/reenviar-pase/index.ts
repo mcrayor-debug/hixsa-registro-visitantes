@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
 
   // Sincronizar calendario: invitación de todas las visitas próximas (máx. 40 por llamada)
   if (p?.accion === "sincronizar_calendario") {
-    if (!tienePermiso(yo, "config_correos")) return json({ error: "Tu rol no puede sincronizar el calendario." }, 403);
+    if (!tienePermiso(yo, "config_correos") && !tienePermiso(yo, "recepcion")) return json({ error: "Tu rol no puede sincronizar el calendario." }, 403);
     const solo = await filtroAuditoria(db);
     let q = db.from("visitantes").select("id, folio, nombre, nombre_completo, correo, empresa, persona_visita, motivo, entrada, salida, empresas(nombre)")
       .gt("salida", new Date().toISOString()).neq("estado_aprobacion", "rechazada").is("salida_real_at", null).is("cancelada_at", null).order("entrada").limit(40);

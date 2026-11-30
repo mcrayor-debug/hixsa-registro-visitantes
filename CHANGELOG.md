@@ -1,5 +1,27 @@
 # Historial de versiones
 
+## 4.3.0 (noviembre 2026)
+
+### Seguridad
+- **Verificación en dos pasos** (Google Authenticator): obligatoria para SUPERADMIN y ADMIN, aplicada en la base de datos y en las Edge Functions; opcional para los demás desde *Mi perfil*. Un SUPERADMIN puede restablecerla.
+- **Contraseñas robustas**: generador y medidor (12+ caracteres, mayúsculas, minúsculas, número y símbolo, sin nombre ni correo). Un administrador puede asignar una contraseña y pedir que se cambie al entrar.
+- **Recuperar contraseña** desde el inicio de sesión (requiere SMTP propio en Supabase).
+- **SUPERADMIN principal**: no se puede desactivar ni borrar; solo él lo transfiere, con verificación.
+- **Exportaciones** con verificación (código MFA o contraseña), marca de agua en PDF y CSV, y registro en la bitácora.
+- **Reportes por correo con enlace seguro**: el correo lleva solo un resumen; el detalle y los archivos se abren en el panel, con sesión y solo para sus destinatarios (usuarios del panel). Vencen a los 90 días.
+- **Incidencias**: inicios de sesión fuera del horario de recepción o desde dispositivos nuevos, intentos fallidos (5 en 10 min avisan en la campana), errores de red y de la aplicación con su posible causa.
+
+### Nuevo
+- Modo auditoría: reporte **Solo HIXSA** y reporte **Todas las empresas** (lista aparte de destinatarios internos), manual y diario automático.
+- **Ayuda**: acerca de, versión, soporte y novedades.
+- **Pie de página** con la identidad de HIXSA, socios tecnológicos y redes sociales (en modo auditoría no muestra las demás empresas).
+- Recepción: leyenda **Día inhábil** y botón **Sincronizar próximas** (también para el rol Recepción).
+- Correos y avisos: aviso de destinatarios sin usuario en el panel.
+
+### Cambios
+- Se retiraron los textos de "reporte automático / sin IA" de los correos.
+- Nuevas Edge Functions `reporte-enlace` y `registrar-evento`; migración `20261127_v4_3_0.sql`.
+
 ## 4.2.2 (noviembre 2026)
 
 ### Correcciones

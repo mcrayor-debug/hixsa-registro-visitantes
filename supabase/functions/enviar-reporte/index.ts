@@ -6,7 +6,8 @@
 import { json, leerJson, prepararPeticion } from "../_shared/http.ts";
 import { clienteServicio } from "../_shared/supabase.ts";
 import { filtroAuditoria, rangoDelAlcance, tienePermiso, usuarioActivo } from "../_shared/auth.ts";
-import { EMAIL_RE, enviarCorreo, escapar } from "../_shared/correo.ts";
+import { EMAIL_RE, enviarCorreo, escapar, logoCorreo, plantilla } from "../_shared/correo.ts";
+import { botonReporte, guardarReporte } from "../_shared/reportes.ts";
 import { aplicarFiltros, type Filtros } from "../_shared/filtros.ts";
 import { formatoFechaHora } from "../_shared/formato.ts";
 
@@ -59,6 +60,11 @@ Deno.serve(async (req) => {
   if (destinatarios.length > 10) return json({ error: "Máximo 10 destinatarios por envío." }, 422);
   const invalidos = destinatarios.filter((d) => !EMAIL_RE.test(d));
   if (invalidos.length) return json({ error: `Correo inválido: ${invalidos.join(", ")}` }, 422);
+  // El reporte se abre en el panel con sesión: cada destinatario debe ser usuario activo
+  const { data: usuarios } = await db.from("perfiles").select("email").eq("activo", true).in("email", destinatarios.map((d) => d.toLowerCase()));
+  const conCuenta = new Set((usuarios ?? []).map((u: { email: string }) => u.email.toLowerCase()));
+  const sinCuenta = destinatarios.filter((d) => !conCuenta.has(d.toLowerCase()));
+  if (sinCuenta.length) return json({ error: `Sin usuario en el panel: ${sinCuenta.join(", ")}. Dalo de alta con el rol CONSULTA para que pueda abrir el reporte.` }, 422);
 
   // El reporte respeta el alcance del rol y el modo auditoría, igual que el panel
   const limite = rangoDelAlcance(yo);
@@ -83,10 +89,8 @@ Deno.serve(async (req) => {
 
   // Resumen para el cuerpo del correo
   const porMotivo = new Map<string, number>();
-  const porEmpresa = new Map<string, number>();
   for (const f of filas) {
     porMotivo.set(String(f.motivo), (porMotivo.get(String(f.motivo)) ?? 0) + 1);
-    porEmpresa.set(String(f.empresa), (porEmpresa.get(String(f.empresa)) ?? 0) + 1);
   }
   const top = (m: Map<string, number>, n: number) =>
     [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n)
@@ -98,8 +102,6 @@ Deno.serve(async (req) => {
   <p style="margin:0 0 16px;color:#5B6B7F">Periodo: ${escapar(rango)}. Generado por ${escapar(yo.nombre)}.</p>
   <p style="font-size:16px"><b>${filas.length}</b> visitas en el periodo.</p>
   <h3 style="color:#12365F;font-size:15px">Por motivo</h3><ul>${top(porMotivo, 10) || "<li>Sin datos</li>"}</ul>
-  <h3 style="color:#12365F;font-size:15px">Empresas con más visitas</h3><ul>${top(porEmpresa, 5) || "<li>Sin datos</li>"}</ul>
-  <p style="color:#5B6B7F;font-size:13px">El detalle completo va en el archivo CSV adjunto (se abre con Excel).</p>
 </div>`;
 
   // PDF opcional (lo genera el panel): máx. 4 MB, validado por su firma %PDF
@@ -110,17 +112,18 @@ Deno.serve(async (req) => {
     if (!atob(b64.slice(0, 8)).startsWith("%PDF")) return json({ error: "El archivo adjunto no es un PDF." }, 422);
     adjuntoPdf.push({ filename: String(p.pdf.nombre ?? "reporte.pdf").replace(/[^\w.-]/g, "_").slice(0, 80), content: b64, content_type: "application/pdf" });
   }
+  const asunto = `${p?.titulo ? String(p.titulo).slice(0, 80) : "Reporte de visitas HIXSA"} (${rango})`;
+  let reporteId: string | null = null;
   try {
-    await enviarCorreo({
-      para: destinatarios,
-      asunto: `${p?.titulo ? String(p.titulo).slice(0, 80) : "Reporte de visitas HIXSA"} (${rango})`,
-      html,
-      adjuntos: [{
-        filename: `visitas_${filtros.desde ?? "inicio"}_${filtros.hasta ?? "hoy"}.csv`,
-        content: base64Utf8(aCsv(filas)),
-        content_type: "text/csv",
-      }, ...adjuntoPdf],
+    // El detalle (CSV y PDF) se guarda y se abre en el panel; el correo solo lleva el resumen y el enlace
+    const guardado = await guardarReporte(db, {
+      tipo: "manual", titulo: asunto, destinatarios, creado_por: yo.id, desde: filtros.desde ?? null, hasta: filtros.hasta ?? null,
+      html: plantilla({ titulo: "Reporte de visitas", logo: await logoCorreo(db), cuerpo: html }),
+      archivos: [{ nombre: `visitas_${filtros.desde ?? "inicio"}_${filtros.hasta ?? "hoy"}.csv`, tipo: "text/csv", b64: base64Utf8(aCsv(filas)) },
+        ...adjuntoPdf.map((a) => ({ nombre: a.filename, tipo: a.content_type, b64: a.content }))],
     });
+    reporteId = guardado.id;
+    await enviarCorreo({ para: destinatarios, asunto, html: plantilla({ titulo: "Reporte de visitas", logo: await logoCorreo(db), cuerpo: html + botonReporte(guardado.enlace) }) });
   } catch (e) {
     console.error(e);
     return json({ error: "No se pudo enviar el correo. Revisa la configuración de Resend." }, 502);
@@ -132,6 +135,7 @@ Deno.serve(async (req) => {
     destinatarios,
     filtros,
     total_registros: filas.length,
+    reporte_id: reporteId,
   });
 
   return json({ ok: true, total: filas.length, destinatarios });

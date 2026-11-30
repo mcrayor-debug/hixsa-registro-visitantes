@@ -8,6 +8,7 @@ import EnviarReporte from './EnviarReporte.jsx';
 import Dona from './Dona.jsx';
 import { estadoVisita } from '../lib/formato.js';
 import { usePaginacion } from '../lib/paginacion.jsx';
+import { verificarExportacion } from '../lib/seguridad.js';
 import { useToast } from './ui.jsx';
 
 const AZUL = '#0047BA', CIAN = '#00A9E0', NARANJA = '#F38A00';
@@ -21,7 +22,7 @@ export default function Reportes({ config, perfil, empresas = [] }) {
   const [visitas, setVisitas] = useState(null);
   const [historial, setHistorial] = useState(new Set());
   const [correo, setCorreo] = useState(false);
-  const [envio, setEnvio] = useState(() => ({ tipo: 'diario', fecha: E.diaHabilAnterior(E.hoyCDMX()), enviando: false, detalle: false }));
+  const [envio, setEnvio] = useState(() => ({ tipo: 'diario', fecha: E.diaHabilAnterior(E.hoyCDMX()), enviando: false, detalle: false, principal: true, todas: false }));
   const [festivos, setFestivos] = useState(new Set());
   useEffect(() => {
     supabase.from('dias_festivos').select('fecha').eq('tipo', 'inhabil').then(({ data }) => {
@@ -107,10 +108,19 @@ export default function Reportes({ config, perfil, empresas = [] }) {
             <select aria-label="Tipo de reporte" value={envio.tipo} onChange={(e) => setEnvio({ ...envio, tipo: e.target.value })}>
               <option value="diario">Diario</option><option value="semanal">Semanal</option></select>
             <input type="date" aria-label={envio.tipo === 'diario' ? 'Día del reporte' : 'Semana que contiene'} value={envio.fecha} max={E.hoyCDMX()} onChange={(e) => setEnvio({ ...envio, fecha: e.target.value })} />
+            {auditoria && <>
+              <label className="check envio-detalle"><input type="checkbox" checked={envio.principal} onChange={(e) => setEnvio({ ...envio, principal: e.target.checked })} /><span>Solo {empresas.find((x) => x.es_principal)?.nombre ?? 'HIXSA'}</span></label>
+              <label className="check envio-detalle"><input type="checkbox" checked={envio.todas} onChange={(e) => setEnvio({ ...envio, todas: e.target.checked })} /><span>Todas las empresas (destinatarios internos)</span></label>
+            </>}
             <label className="check envio-detalle"><input type="checkbox" checked={envio.detalle} onChange={(e) => setEnvio({ ...envio, detalle: e.target.checked })} /><span>Con detalle de visitantes</span></label>
             <button type="button" className="btn btn-compact" disabled={envio.enviando} aria-busy={envio.enviando} onClick={async () => {
+              if (auditoria && !envio.principal && !envio.todas) { toast('Elige al menos un reporte.'); return; }
               setEnvio({ ...envio, enviando: true });
-              try { const r = await invocar('reporte-programado', { tipo: envio.tipo, fecha: envio.fecha, detalle: envio.detalle }); toast(`Reporte ${r.tipo} enviado (${r.total} visitas, ${r.desde}${r.hasta !== r.desde ? ` a ${r.hasta}` : ''}).`); }
+              try {
+                const r = await invocar('reporte-programado', { tipo: envio.tipo, fecha: envio.fecha, detalle: envio.detalle,
+                  alcances: auditoria ? [envio.principal && 'principal', envio.todas && 'todas'].filter(Boolean) : undefined });
+                toast(`${r.envios?.length > 1 ? `${r.envios.length} reportes enviados` : `Reporte ${r.tipo} enviado`} (${r.desde}${r.hasta !== r.desde ? ` a ${r.hasta}` : ''}).`);
+              }
               catch (e) { toast(e.message); } finally { setEnvio((x) => ({ ...x, enviando: false })); }
             }}>{envio.enviando ? 'Enviando…' : 'Enviar ahora'}</button>
           </div>
@@ -147,8 +157,8 @@ export default function Reportes({ config, perfil, empresas = [] }) {
             <div className="card kpi kpi-color kpi-export" style={{ '--kpi': NARANJA }}>
               <span className="kpi-texto">Exportar</span>
               {exporta ? <div className="acciones">
-                <button type="button" className="btn btn-secondary btn-compact" disabled={!visitas.length} onClick={() => descargarCsv(visitas, `${nombre}.csv`)}>CSV</button>
-                <button type="button" className="btn btn-secondary btn-compact" disabled={!visitas.length} onClick={async () => { try { const p = await pdf(); p.doc.descargar(p.nombre); } catch { toast('No se pudo generar el PDF.'); } }}>PDF</button>
+                <button type="button" className="btn btn-secondary btn-compact" disabled={!visitas.length} onClick={async () => { if (await verificarExportacion({ formato: 'CSV', descripcion: `Reporte ${tipo} ${rango.desde} a ${rango.hasta}`, registros: visitas.length })) descargarCsv(visitas, `${nombre}.csv`); }}>CSV</button>
+                <button type="button" className="btn btn-secondary btn-compact" disabled={!visitas.length} onClick={async () => { if (!(await verificarExportacion({ formato: 'PDF', descripcion: `Reporte ${tipo} ${rango.desde} a ${rango.hasta}`, registros: visitas.length }))) return; try { const p = await pdf(); p.doc.descargar(p.nombre); } catch { toast('No se pudo generar el PDF.'); } }}>PDF</button>
                 <button type="button" className="btn btn-compact" disabled={!visitas.length} onClick={() => setCorreo(true)}>Correo</button>
               </div> : <span className="hint">Tu rol no exporta.</span>}
             </div>

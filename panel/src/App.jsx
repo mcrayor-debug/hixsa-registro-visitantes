@@ -12,6 +12,15 @@ import { Dialogo, Mensaje, useToast } from './components/ui.jsx';
 import Avatar from './components/Avatar.jsx';
 import Campana from './components/Campana.jsx';
 import Proteccion from './components/Proteccion.jsx';
+import PiePagina from './components/PiePagina.jsx';
+import Ayuda from './components/Ayuda.jsx';
+import VerReporte from './components/VerReporte.jsx';
+import VerificarIdentidad from './components/VerificarIdentidad.jsx';
+import CampoContrasena from './components/CampoContrasena.jsx';
+import { ActivarMfa, NuevaContrasena, VerificarMfa } from './components/acceso/Acceso.jsx';
+import { fijarMarcaAgua, registrarVerificador } from './lib/seguridad.js';
+import { evaluarContrasena } from './lib/contrasenas.js';
+import { invocar } from './lib/supabase.js';
 import { quitarFotoUsuario, subirFotoUsuario } from './lib/usuarios.js';
 
 const PESTANAS = [
@@ -33,10 +42,26 @@ export default function App() {
     const p = new URLSearchParams(location.search);
     return p.get('pase') ? { folio: p.get('pase').toUpperCase(), h: p.get('h') } : null;
   }, []);
-  const [tab, setTab] = useState(() => (pase ? 'recepcion' : location.hash.slice(1) || 'recepcion'));
+  const [tab, setTab] = useState(() => (pase ? 'recepcion' : /^[a-z]+$/.test(location.hash.slice(1)) ? location.hash.slice(1) : 'recepcion'));
   const [menu, setMenu] = useState(false);
   const [menuUsuario, setMenuUsuario] = useState(false);
   const [dialogo, setDialogo] = useState(null);
+  // Acceso por pasos: login → (código MFA | activar MFA) → (cambio de contraseña) → listo
+  const [acceso, setAcceso] = useState(null);
+  const [pendiente, setPendiente] = useState(null);
+  const [verif, setVerif] = useState(null);
+  const [reporteId, setReporteId] = useState(() => /^reporte=([0-9a-f-]{36})$/i.exec(location.hash.slice(1))?.[1] ?? null);
+  useEffect(() => { registrarVerificador((info) => new Promise((resolve) => setVerif({ ...info, resolve }))); }, []);
+  // Errores no controlados: se registran como incidencias en lenguaje normal
+  useEffect(() => {
+    const alError = async (e) => {
+      const { mensajeAmigable, reportarIncidencia } = await import('./lib/errores.js');
+      const err = e.reason ?? e.error ?? e.message;
+      reportarIncidencia({ ...mensajeAmigable(err), detalle: String(err?.stack ?? err).slice(0, 400) });
+    };
+    window.addEventListener('error', alError); window.addEventListener('unhandledrejection', alError);
+    return () => { window.removeEventListener('error', alError); window.removeEventListener('unhandledrejection', alError); };
+  }, []);
 
   const pestanas = PESTANAS.filter((t) => perfil && t.permitido(perfil));
 
@@ -53,19 +78,28 @@ export default function App() {
   useEffect(() => {
     if (!supabase) { setCargando(false); return undefined; }
     supabase.auth.getSession().then(({ data }) => (data.session ? entrar(data.session.user) : setCargando(false)));
-    const { data } = supabase.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') setPerfil(null); });
+    const { data } = supabase.auth.onAuthStateChange((evento) => {
+      if (evento === 'SIGNED_OUT') { setPerfil(null); setPendiente(null); setAcceso(null); }
+      if (evento === 'PASSWORD_RECOVERY') setAcceso('recuperar'); // llegó desde el correo de recuperación
+    });
     return () => data.subscription.unsubscribe();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    const alCambiar = () => { const m = /^reporte=([0-9a-f-]{36})$/i.exec(location.hash.slice(1)); if (m) setReporteId(m[1]); };
+    window.addEventListener('hashchange', alCambiar);
+    return () => window.removeEventListener('hashchange', alCambiar);
+  }, []);
+  useEffect(() => {
     if (!perfil) return;
+    if (reporteId) return; // conserva #reporte=… mientras se muestra
     if (!pestanas.some((t) => t.id === tab) && pestanas.length) setTab(pestanas[0].id);
     else history.replaceState(null, '', `${location.pathname}${location.search}#${tab}`);
-  }, [tab, perfil]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, perfil, reporteId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function entrar(user) {
+  async function entrar(user, opciones = {}) {
     const { data: p } = await supabase.from('perfiles')
-      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, roles(id, nombre, secciones, alcance, puede_exportar)')
+      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, debe_cambiar_password, roles(id, nombre, secciones, alcance, puede_exportar)')
       .eq('id', user.id).maybeSingle();
     if (!p || !p.activo) {
       await supabase.auth.signOut();
@@ -73,8 +107,26 @@ export default function App() {
       setCargando(false);
       return;
     }
+    if (opciones.nuevo) invocar('registrar-evento', { accion: 'sesion' }).catch(() => {}); // incidencias de inicio de sesión
+    setPendiente(p);
+    await continuarAcceso(p);
+  }
+
+  /** Decide el siguiente paso del acceso: verificación en dos pasos, cambio de contraseña o entrar. */
+  async function continuarAcceso(p) {
+    const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const requiereMfa = ['superadmin', 'admin'].includes(p.rol);
+    const paso = nivel?.currentLevel !== 'aal2' && nivel?.nextLevel === 'aal2' ? 'mfa'
+      : requiereMfa && nivel?.currentLevel !== 'aal2' ? 'mfa_alta'
+        : acceso === 'recuperar' ? 'recuperar' : p.debe_cambiar_password ? 'password' : 'listo';
+    if (paso !== 'listo') { setAcceso(paso); setCargando(false); return; }
+    const { data: fresco } = await supabase.from('perfiles')
+      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, debe_cambiar_password, roles(id, nombre, secciones, alcance, puede_exportar)')
+      .eq('id', p.id).maybeSingle();
     await recargarContexto();
-    setPerfil(p);
+    fijarMarcaAgua((fresco ?? p).nombre);
+    setPerfil(fresco ?? p);
+    setAcceso('listo');
     setError('');
     setCargando(false);
   }
@@ -82,7 +134,7 @@ export default function App() {
   async function salir() {
     await supabase.auth.signOut();
     history.replaceState(null, '', location.pathname);
-    setPerfil(null);
+    setPerfil(null); setPendiente(null); setAcceso(null);
   }
 
   const principal = empresas.find((e) => e.es_principal);
@@ -140,6 +192,7 @@ export default function App() {
                 <div className="usuario-desplegable" role="menu" onMouseLeave={() => setMenuUsuario(false)}>
                   <button type="button" role="menuitem" onClick={() => { setMenuUsuario(false); setDialogo('perfil'); }}>Mi perfil</button>
                   <button type="button" role="menuitem" onClick={() => { setMenuUsuario(false); setDialogo('password'); }}>Cambiar contraseña</button>
+                  <button type="button" role="menuitem" onClick={() => { setMenuUsuario(false); setDialogo('ayuda'); }}>Ayuda</button>
                   <button type="button" role="menuitem" className="peligro" onClick={salir}>Salir</button>
                 </div>
               )}
@@ -163,6 +216,7 @@ export default function App() {
             <div className="cajon-pie">
               <button type="button" className="cajon-item secundario" onClick={() => { setMenu(false); setDialogo('perfil'); }}>Mi perfil</button>
               <button type="button" className="cajon-item secundario" onClick={() => { setMenu(false); setDialogo('password'); }}>Cambiar contraseña</button>
+              <button type="button" className="cajon-item secundario" onClick={() => { setMenu(false); setDialogo('ayuda'); }}>Ayuda</button>
               <button type="button" className="cajon-item peligro" onClick={salir}>Salir</button>
             </div>
           </nav>
@@ -171,7 +225,12 @@ export default function App() {
 
       <main className="admin-main">
         {cargando ? <p className="muted cargando">Cargando…</p>
-          : !perfil ? <Login error={error} onEntrar={entrar} />
+          : acceso === 'mfa' && pendiente ? <VerificarMfa onListo={() => continuarAcceso(pendiente)} onSalir={salir} />
+          : acceso === 'mfa_alta' && pendiente ? <ActivarMfa obligatorio onListo={() => continuarAcceso(pendiente)} onSalir={salir} />
+          : (acceso === 'password' || acceso === 'recuperar') && pendiente ? (
+            <NuevaContrasena perfil={pendiente} motivo={acceso} onSalir={salir}
+              onListo={() => { const p = { ...pendiente, debe_cambiar_password: false }; setAcceso('verificado'); setPendiente(p); continuarAcceso(p); }} />)
+          : !perfil ? <Login error={error} onEntrar={(u) => entrar(u, { nuevo: true })} />
             : !pestanas.length ? <p className="status">Tu rol no tiene secciones asignadas. Pide a un SUPERADMIN que lo configure.</p>
               : (
                 <Proteccion key={tab} nombre={tab}>
@@ -189,14 +248,18 @@ export default function App() {
                 </Proteccion>
               )}
       </main>
-      {perfil && <CambiarPassword abierto={dialogo === 'password'} onCerrar={() => setDialogo(null)} />}
+      <PiePagina empresas={empresas} auditoria={Boolean(config?.modo_auditoria)} />
+      <Ayuda abierto={dialogo === 'ayuda'} onCerrar={() => setDialogo(null)} />
+      {perfil && reporteId && <VerReporte id={reporteId} onCerrar={() => { setReporteId(null); history.replaceState(null, '', `${location.pathname}#${tab}`); }} />}
+      {perfil && <VerificarIdentidad solicitud={verif} perfil={perfil} onResultado={(ok) => { verif?.resolve(ok); setVerif(null); }} />}
+      {perfil && <CambiarPassword abierto={dialogo === 'password'} perfil={perfil} onCerrar={() => setDialogo(null)} />}
       {perfil && <MiPerfil abierto={dialogo === 'perfil'} perfil={perfil} onCerrar={() => setDialogo(null)}
         onCambio={(foto_path) => setPerfil({ ...perfil, foto_path })} abrirPassword={() => setDialogo('password')} salir={salir} />}
     </>
   );
 }
 
-function CambiarPassword({ abierto, onCerrar }) {
+function CambiarPassword({ abierto, perfil, onCerrar }) {
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [error, setError] = useState('');
@@ -204,7 +267,7 @@ function CambiarPassword({ abierto, onCerrar }) {
   useEffect(() => { if (abierto) { setA(''); setB(''); setError(''); } }, [abierto]);
   async function guardar(e) {
     e.preventDefault();
-    if (a.length < 10) return setError('La contraseña debe tener al menos 10 caracteres.');
+    if (!evaluarContrasena(a, perfil ?? {}).valida) return setError('La contraseña aún no cumple todas las reglas.');
     if (a !== b) return setError('Las contraseñas no coinciden.');
     const { error: err } = await supabase.auth.updateUser({ password: a });
     if (err) return setError('No se pudo cambiar la contraseña. Intenta con otra.');
@@ -214,11 +277,9 @@ function CambiarPassword({ abierto, onCerrar }) {
   return (
     <Dialogo abierto={abierto} onCerrar={onCerrar} titulo="Cambiar contraseña">
       <form onSubmit={guardar} noValidate>
-        <div className="field"><label htmlFor="p-nueva">Nueva contraseña</label>
-          <input id="p-nueva" type="password" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} /></div>
+        <CampoContrasena id="p-nueva" valor={a} onCambio={setA} datos={perfil ?? {}} />
         <div className="field"><label htmlFor="p-conf">Confirma la contraseña</label>
           <input id="p-conf" type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /></div>
-        <p className="hint">Mínimo 10 caracteres.</p>
         <Mensaje>{error}</Mensaje>
         <div className="dialog-actions"><button className="btn btn-compact" type="submit">Guardar contraseña</button></div>
       </form>
@@ -261,6 +322,7 @@ function MiPerfil({ abierto, perfil, onCerrar, onCambio, abrirPassword, salir })
           <input type="file" accept="image/*" className="sr-only" disabled={ocupado} onChange={(e) => e.target.files?.[0] && cambiar(e.target.files[0])} /></label>
         {perfil.foto_path && <button type="button" className="link-btn" onClick={quitar}>Quitar foto</button>}
       </div>
+      <SeccionMfa perfil={perfil} />
       <p className="hint">Tu nombre, correo y celular los cambia un administrador en Configuración → Usuarios.</p>
       <Mensaje>{error}</Mensaje>
       <div className="dialog-actions mi-perfil-pie">
@@ -268,5 +330,30 @@ function MiPerfil({ abierto, perfil, onCerrar, onCambio, abrirPassword, salir })
         <button type="button" className="btn btn-secondary btn-compact" onClick={salir}>Salir</button>
       </div>
     </Dialogo>
+  );
+}
+
+/** Mi perfil → verificación en dos pasos: activar (opcional para roles sin obligación) o desactivar. */
+function SeccionMfa({ perfil }) {
+  const [estado, setEstado] = useState(null);
+  const [activando, setActivando] = useState(false);
+  const toast = useToast();
+  const obligatorio = ['superadmin', 'admin'].includes(perfil.rol);
+  const cargar = () => supabase.auth.mfa.listFactors().then(({ data }) => setEstado(data?.totp?.[0] ?? false));
+  useEffect(() => { cargar(); }, []);
+  if (estado === null) return null;
+  return (
+    <div className="mfa-perfil">
+      <p><strong>Verificación en dos pasos</strong> <span className={`pill ${estado ? 'ok' : 'aviso'}`}>{estado ? 'Activa' : 'Sin activar'}</span><br />
+        <span className="small muted">{estado ? 'Al iniciar sesión se pide el código de Google Authenticator.' : 'Protege tu cuenta con un código de Google Authenticator.'}{obligatorio ? ' Tu rol la requiere.' : ''}</span></p>
+      {activando ? <ActivarMfa onListo={() => { setActivando(false); cargar(); toast('Verificación en dos pasos activada.'); }} onCancelar={() => setActivando(false)} />
+        : !estado ? <button type="button" className="btn btn-secondary btn-compact" onClick={() => setActivando(true)}>Activar</button>
+          : !obligatorio && <button type="button" className="btn btn-secondary btn-compact" onClick={async () => {
+            if (!confirm('¿Desactivar la verificación en dos pasos?')) return;
+            const { error } = await supabase.auth.mfa.unenroll({ factorId: estado.id });
+            if (error) return toast('Para desactivarla, primero verifica tu código al iniciar sesión.');
+            cargar(); toast('Verificación en dos pasos desactivada.');
+          }}>Desactivar</button>}
+    </div>
   );
 }

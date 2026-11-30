@@ -31,7 +31,39 @@ export async function usuarioActivo(req: Request, admin: SupabaseClient): Promis
     .select("id, email, nombre, rol, activo, roles(id, nombre, secciones, alcance, puede_exportar)")
     .eq("id", data.user.id)
     .maybeSingle();
-  return perfil && perfil.activo ? (perfil as unknown as Perfil) : null;
+  if (!perfil || !perfil.activo) return null;
+  // SUPERADMIN y ADMIN: solo con sesión verificada en dos pasos (aal2)
+  if (["superadmin", "admin"].includes(perfil.rol) && cargaJwt(token)?.aal !== "aal2") return null;
+  return perfil as unknown as Perfil;
+}
+
+/** Contenido (ya verificado por getUser) del JWT de la petición. */
+// deno-lint-ignore no-explicit-any
+export function cargaJwt(token: string): any {
+  try {
+    const parte = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(parte + "=".repeat((4 - parte.length % 4) % 4)), (c) => c.charCodeAt(0))));
+  } catch {
+    return null;
+  }
+}
+
+/** ¿La persona confirmó su contraseña o su código MFA en los últimos `segundos`? (para exportar o transferir) */
+export function verificacionReciente(req: Request, segundos = 300): boolean {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const amr = (cargaJwt(token)?.amr ?? []) as { method: string; timestamp: number }[];
+  const limite = Date.now() / 1000 - segundos;
+  return amr.some((a) => ["password", "totp", "mfa/totp"].includes(a.method) && a.timestamp >= limite);
+}
+
+/** Usuario de la sesión sin exigir MFA (para registrar el inicio de sesión antes de verificar). */
+export async function usuarioSesion(req: Request, admin: SupabaseClient) {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data.user) return null;
+  const { data: perfil } = await admin.from("perfiles").select("id, email, nombre, rol, activo").eq("id", data.user.id).maybeSingle();
+  return perfil?.activo ? perfil : null;
 }
 
 export const esSuperadmin = (p: Perfil) => p.rol === "superadmin";
@@ -60,7 +92,7 @@ export async function filtroAuditoria(admin: SupabaseClient): Promise<string | n
 
 /** Registra en la bitácora un cambio hecho por una Edge Function, con su autor. */
 export async function registrarCambio(
-  admin: SupabaseClient, autor: Perfil, tabla: string, accion: "alta" | "edicion" | "baja" | "reenvio" | "invitacion" | "depuracion" | "cancelacion" | "respaldo" | "restauracion",
+  admin: SupabaseClient, autor: Perfil, tabla: string, accion: "alta" | "edicion" | "baja" | "reenvio" | "invitacion" | "depuracion" | "cancelacion" | "respaldo" | "restauracion" | "apertura" | "exportacion" | "mfa" | "contrasena" | "transferencia",
   registroId: string, antes: unknown, despues: unknown,
 ) {
   await admin.from("bitacora_cambios").insert({

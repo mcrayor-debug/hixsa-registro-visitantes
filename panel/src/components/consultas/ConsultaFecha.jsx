@@ -5,6 +5,7 @@ import { descargarCsv, estadoVisita, fmtFechaHora, MOTIVOS, rangoPeriodo } from 
 import { puedeExportar } from '../../lib/permisos.js';
 import { resumen, sinSalida } from '../../../../supabase/functions/_shared/estadisticas.js';
 import FichaVisita from '../FichaVisita.jsx';
+import { verificarExportacion } from '../../lib/seguridad.js';
 import Dona from '../Dona.jsx';
 import EnviarReporte from '../EnviarReporte.jsx';
 import { Dialogo, Estado, useToast } from '../ui.jsx';
@@ -56,6 +57,7 @@ export default function ConsultaFecha({ config, perfil, empresas = [] }) {
     return { doc, nombre: `${nombre}.pdf`, base64: doc.base64() };
   }
   async function descargarPdf() {
+    if (!(await verificarExportacion({ formato: 'PDF', descripcion: `Consulta ${nombre}`, registros: visibles.length }))) return;
     try { const p = await pdf(); p.doc.descargar(p.nombre); } catch { toast('No se pudo generar el PDF.'); }
   }
 
@@ -91,7 +93,7 @@ export default function ConsultaFecha({ config, perfil, empresas = [] }) {
         </div>
         {exporta && (
           <div className="acciones">
-            <button className="btn btn-secondary btn-compact" type="button" disabled={!n} onClick={() => descargarCsv(visibles, `${nombre}.csv`)}>CSV</button>
+            <button className="btn btn-secondary btn-compact" type="button" disabled={!n} onClick={async () => { if (await verificarExportacion({ formato: 'CSV', descripcion: `Consulta ${nombre}`, registros: visibles.length })) descargarCsv(visibles, `${nombre}.csv`); }}>CSV</button>
             <button className="btn btn-secondary btn-compact" type="button" disabled={!n} onClick={descargarPdf}>PDF</button>
             <button className="btn btn-compact" type="button" disabled={!n} onClick={() => setReporte(true)}>Enviar por correo</button>
           </div>
