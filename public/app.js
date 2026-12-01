@@ -142,7 +142,10 @@ async function cargarPublico() {
   // Pie de página: empresas del grupo (en modo auditoría, ninguna)
   const pie = document.getElementById('pie-grupo');
   if (pie) {
-    const grupo = publico.modo_auditoria ? [] : (publico.empresas ?? []).filter((e) => !e.es_principal);
+    // Ícono de HIXSA primero; INSITECH con su ícono (el árbol). En auditoría, solo HIXSA.
+    const grupo = [{ nombre: 'HIXSA', logo_url: '/img/favicon.svg' },
+      ...(publico.modo_auditoria ? [] : (publico.empresas ?? []).filter((e) => !e.es_principal)
+        .map((e) => (/^insitech$/i.test(e.nombre.trim()) ? { ...e, logo_url: '/img/pie/insitech.png' } : e)))];
     pie.replaceChildren(...grupo.map((e) => {
       const n = document.createElement(e.logo_url ? 'img' : 'span');
       if (e.logo_url) { n.src = e.logo_url; n.alt = e.nombre; n.loading = 'lazy'; } else n.textContent = e.nombre;

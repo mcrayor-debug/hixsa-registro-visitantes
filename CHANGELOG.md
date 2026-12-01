@@ -1,5 +1,18 @@
 # Historial de versiones
 
+## 4.3.2 (diciembre 2026)
+
+### Nuevo
+- **Modo oscuro** del panel (negro, botones neutros): selector *Claro / Oscuro / Automático* en *Mi perfil*, guardado en el usuario. Las páginas públicas, los PDF, los correos y el pase siguen en claro. La hoja oscura se genera con `scripts/generar-tema-oscuro.py`.
+- **Bitácora en pestañas**: *Cambios en la configuración*, *Reportes enviados* e *Incidencias*, cada una con su paginación (25) en el servidor y filtros rápidos *Hoy*, *Ayer* y *Este mes*.
+- **Confirmar contraseña** al asignarla desde *Usuarios → Editar*.
+
+### Cambios
+- Se quitó el botón *Copiar* de todos los campos de contraseña.
+- Inicio: se quitó la dirección repetida sobre fondo blanco (queda en el pie de página).
+- Pie de página: ícono de HIXSA al inicio e ícono de INSITECH (árbol) en lugar de su logo con nombre.
+- Migración `20261201_v4_3_2.sql` (columna `tema` en perfiles).
+
 ## 4.3.1 (noviembre 2026)
 
 ### Correcciones

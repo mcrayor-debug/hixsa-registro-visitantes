@@ -87,7 +87,7 @@ export default function Usuarios({ perfil }) {
                   </td>
                   <td><span className={`pill ${u.activo ? 'ok' : 'error'}`}>{u.activo ? 'Activo' : 'Inactivo'}</span></td>
                   <td className="acciones-fila">
-                    {!protegido && <BotonIcono icono="editar" texto="Editar datos" onClick={() => { setError(''); setEditar({ id: u.id, nombre: u.nombre, email: u.email, celular: u.celular ?? '', foto_path: u.foto_path, foto: null, rol: u.rol, activo: u.activo, mfa: u.mfa, principal: u.principal, password: '', debeCambiar: true }); }} />}
+                    {!protegido && <BotonIcono icono="editar" texto="Editar datos" onClick={() => { setError(''); setEditar({ id: u.id, nombre: u.nombre, email: u.email, celular: u.celular ?? '', foto_path: u.foto_path, foto: null, rol: u.rol, activo: u.activo, mfa: u.mfa, principal: u.principal, password: '', confirma: '', debeCambiar: true }); }} />}
                     {!yo && !protegido && !u.principal && <>
                       <BotonIcono icono={u.activo ? 'ocultar' : 'mostrar'} texto={u.activo ? 'Desactivar' : 'Activar'}
                         onClick={() => accion(u, { accion: 'actualizar', activo: !u.activo }, u.activo ? 'Usuario desactivado.' : 'Usuario activado.')} />
@@ -126,6 +126,7 @@ export default function Usuarios({ perfil }) {
             if (editar.nombre.trim().length < 3) return setError('Escribe el nombre completo.');
             if (!EMAIL_RE.test(editar.email.trim())) return setError('Revisa el correo.');
             if (editar.password && !evaluarContrasena(editar.password, editar).valida) return setError('La nueva contraseña aún no cumple todas las reglas.');
+            if (editar.password && editar.password !== editar.confirma) return setError('Las contraseñas no coinciden.');
             try {
               const foto = editar.foto ? await subirFotoUsuario(editar.id, editar.foto) : undefined;
               await invocar('admin-usuarios', { accion: 'actualizar', id: editar.id, nombre: editar.nombre, email: editar.email.trim().toLowerCase(), celular: editar.celular.trim() || null, foto_path: foto,
@@ -144,6 +145,10 @@ export default function Usuarios({ perfil }) {
             <fieldset className="grupo-edicion">
               <legend>Contraseña</legend>
               <CampoContrasena id="ue-pass" etiqueta="Nueva contraseña (opcional)" valor={editar.password} onCambio={(v) => setEditar({ ...editar, password: v })} datos={editar} />
+              {editar.password && <div className="field"><label htmlFor="ue-pass2">Confirma la contraseña</label>
+                <input id="ue-pass2" type="password" autoComplete="new-password" value={editar.confirma} onChange={(e) => setEditar({ ...editar, confirma: e.target.value })}
+                  aria-invalid={Boolean(editar.confirma) && editar.confirma !== editar.password} />
+                {editar.confirma && editar.confirma !== editar.password && <p className="error-campo">Las contraseñas no coinciden.</p>}</div>}
               {editar.password && <label className="check"><input type="checkbox" checked={editar.debeCambiar} onChange={(e) => setEditar({ ...editar, debeCambiar: e.target.checked })} /><span>Pedir que la cambie al entrar</span></label>}
             </fieldset>
             {soySuper && editar.id !== perfil.id && editar.mfa && (

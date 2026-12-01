@@ -14,7 +14,10 @@ export const REDES = [
 export const LEYENDA = 'Premier Reseller de M-Files en México y América Latina. Distribuidor Autorizado de AT&T en México. Distribuidor de Navixy, JumpCloud, Tether, Qualys y Tenable en México.';
 
 export default function PiePagina({ empresas = [], auditoria = false }) {
-  const grupo = auditoria ? [] : empresas.filter((e) => e.activa !== false && !e.es_principal);
+  // Ícono de HIXSA primero; INSITECH con su ícono (el árbol) en lugar del logo con nombre. En auditoría, solo HIXSA.
+  const grupo = [{ id: 'hixsa', nombre: 'HIXSA', logo_url: '/img/favicon.svg' },
+    ...(auditoria ? [] : empresas.filter((e) => e.activa !== false && !e.es_principal)
+      .map((e) => (/^insitech$/i.test(e.nombre.trim()) ? { ...e, logo_url: '/img/pie/insitech.png' } : e)))];
   return (
     <footer className="pie-hixsa">
       {grupo.length > 0 && (

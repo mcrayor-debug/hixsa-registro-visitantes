@@ -749,3 +749,23 @@ body.menu-abierto { overflow: hidden; }
   .lista-incidencias li { grid-template-columns: 1fr; gap: 0.25rem; }
   .cal-cabecera { flex-wrap: wrap; gap: 0.5rem; }
 }
+
+/* =====================================================================
+   v4.3.2: bitácora en pestañas, filtros rápidos, tema, confirmación
+   ===================================================================== */
+.bit-pestanas { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0.25rem 0 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--hx-line); }
+.bit-pestana { min-height: 38px; padding: 0 1rem; font: 600 0.9375rem var(--font-body); color: var(--hx-ink); background: var(--hx-white); border: 1px solid var(--hx-line); border-radius: 999px; cursor: pointer; }
+.bit-pestana[aria-selected="true"] { color: #fff; background: var(--hx-navy); border-color: var(--hx-navy); }
+.bit-pestana:focus-visible { outline: none; box-shadow: var(--ring); }
+.bit-filtros { margin-bottom: 0.75rem; }
+.bit-rapidos { display: flex; gap: 0.375rem; margin-bottom: 0.5rem; }
+.bit-total { margin: 0.75rem 0 0; text-align: right; }
+.tema-perfil { margin: 1rem 0; padding: 0.875rem; border: 1px solid var(--hx-line); border-radius: var(--radius-field); }
+.tema-perfil p { margin: 0 0 0.5rem; }
+.segmentado { display: inline-flex; border: 1px solid var(--hx-line); border-radius: 10px; overflow: hidden; }
+.segmentado button { min-height: 38px; padding: 0 1rem; font: 600 0.875rem var(--font-body); color: var(--hx-ink); background: transparent; border: 0; cursor: pointer; }
+.segmentado button + button { border-left: 1px solid var(--hx-line); }
+.segmentado button[aria-checked="true"] { color: #fff; background: var(--hx-navy); }
+.segmentado button:focus-visible { outline: none; box-shadow: var(--ring); }
+.error-campo { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--hx-error); }
+input[aria-invalid="true"] { border-color: var(--hx-error); }

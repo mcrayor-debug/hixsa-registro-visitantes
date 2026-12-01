@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase.js';
-import { usePaginacion } from '../../lib/paginacion.jsx';
 import { fmtFechaHora, fmtHora } from '../../lib/formato.js';
 
 const TABLAS = { reportes_enviados: 'Reporte enviado', roles: 'Rol', empresas: 'Empresa', anfitriones: 'Anfitrión', anfitrion_empresas: 'Empresa de anfitrión', configuracion: 'Configuración', perfiles: 'Usuario', personas: 'Visitante', visitantes: 'Visitas', dias_festivos: 'Día festivo' };
@@ -25,113 +24,137 @@ const cambios = (b) => {
   return Object.keys(b.despues).filter((k) => !ignorar.has(k) && JSON.stringify(b.antes[k]) !== JSON.stringify(b.despues[k])).join(', ');
 };
 
-export default function Bitacora() {
-  const [f, setF] = useState(() => ({ desde: ymd(new Date(Date.now() - 30 * 864e5)), hasta: ymd(new Date()), tabla: '' }));
+const TIPOS_INC = { fuera_horario: 'Fuera de horario', dispositivo_nuevo: 'Dispositivo nuevo', intento_fallido: 'Intento fallido', intentos_fallidos: 'Intentos fallidos', red: 'Red o Internet', aplicacion: 'Aplicación' };
+const SEVERIDAD = { critico: 'Sospechoso', aviso: 'Aviso', info: 'Informativo' };
+
+
+const PESTANAS = [['cambios', 'Cambios en la configuración'], ['reportes', 'Reportes enviados'], ['incidencias', 'Incidencias']];
+const hoyCdmx = () => ymd(new Date());
+const RAPIDOS = {
+  hoy: () => ({ desde: hoyCdmx(), hasta: hoyCdmx() }),
+  ayer: () => { const d = ymd(new Date(Date.now() - 864e5)); return { desde: d, hasta: d }; },
+  mes: () => ({ desde: `${hoyCdmx().slice(0, 7)}-01`, hasta: hoyCdmx() }),
+};
+const capital = (t) => t.replace(/^./, (c) => c.toUpperCase());
+
+/** Filtros comunes: Hoy, Ayer, Este mes, Desde y Hasta, más un selector propio de cada pestaña. */
+function Filtros({ f, setF, children }) {
+  const activo = Object.entries(RAPIDOS).find(([, fn]) => { const r = fn(); return r.desde === f.desde && r.hasta === f.hasta; })?.[0];
+  return (
+    <div className="bit-filtros">
+      <div className="bit-rapidos" role="group" aria-label="Periodo rápido">
+        {[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mes', 'Este mes']].map(([k, t]) => (
+          <button key={k} type="button" className="chip-btn" aria-pressed={activo === k} onClick={() => setF({ ...f, ...RAPIDOS[k]() })}>{t}</button>
+        ))}
+      </div>
+      <div className="filtros-grid filtros-bitacora">
+        <div className="field"><label>Desde<input type="date" value={f.desde} onChange={(e) => setF({ ...f, desde: e.target.value })} /></label></div>
+        <div className="field"><label>Hasta<input type="date" value={f.hasta} onChange={(e) => setF({ ...f, hasta: e.target.value })} /></label></div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Paginacion({ pagina, setPagina, total }) {
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  if (total <= POR_PAGINA) return total ? <p className="muted small bit-total">{total} {total === 1 ? 'registro' : 'registros'}</p> : null;
+  return (
+    <div className="paginacion">
+      <span className="muted small">{pagina * POR_PAGINA + 1}–{Math.min(total, (pagina + 1) * POR_PAGINA)} de {total}</span>
+      <span><button type="button" className="btn btn-secondary btn-compact" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</button>
+        <span className="small">Página {pagina + 1} de {paginas}</span>
+        <button type="button" className="btn btn-secondary btn-compact" disabled={pagina + 1 >= paginas} onClick={() => setPagina(pagina + 1)}>Siguiente</button></span>
+    </div>
+  );
+}
+
+/** Consulta paginada en el servidor para una tabla con created_at, según el periodo y un filtro extra. */
+function usePaginado(tabla, f, columnas, extra) {
   const [pagina, setPagina] = useState(0);
   const [filas, setFilas] = useState(null);
   const [total, setTotal] = useState(0);
-  const [reportes, setReportes] = useState([]);
-  const pagRep = usePaginacion(reportes, 25);
-
-  const cargar = useCallback(async () => {
-    setFilas(null);
-    let q = supabase.from('bitacora_cambios').select('*', { count: 'exact' })
+  useEffect(() => { setPagina(0); }, [f.desde, f.hasta, f.extra]);
+  useEffect(() => {
+    let vivo = true; setFilas(null);
+    let q = supabase.from(tabla).select(columnas, { count: 'exact' })
       .gte('created_at', `${f.desde}T00:00:00-06:00`).lte('created_at', `${f.hasta}T23:59:59.999-06:00`)
       .order('created_at', { ascending: false }).range(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA - 1);
-    if (f.tabla) q = q.eq('tabla', f.tabla);
-    const { data, count } = await q;
-    setFilas(data ?? []); setTotal(count ?? 0);
-  }, [f, pagina]);
-  useEffect(() => { cargar(); }, [cargar]);
-  useEffect(() => {
-    supabase.from('bitacora_reportes').select('created_at, origen, destinatarios, total_registros, reporte_id, filtros').order('created_at', { ascending: false }).limit(300).then(({ data }) => setReportes(data ?? []));
-  }, []);
-  const cambiar = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setPagina(0); };
+    if (extra) q = extra(q);
+    q.then(({ data, count }) => { if (vivo) { setFilas(data ?? []); setTotal(count ?? 0); } });
+    return () => { vivo = false; };
+  }, [tabla, columnas, f.desde, f.hasta, f.extra, pagina]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { filas, total, pagina, setPagina };
+}
 
-  // Agrupadas por día
+/** Agrupa filas por día (fecha de Ciudad de México). */
+function porDia(filas) {
   const grupos = [];
   for (const b of filas ?? []) {
     const dia = ymd(new Date(b.created_at));
     if (!grupos.length || grupos.at(-1).dia !== dia) grupos.push({ dia, fecha: new Date(b.created_at), filas: [] });
     grupos.at(-1).filas.push(b);
   }
-  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  return grupos;
+}
 
+function Cambios({ f, setF }) {
+  const { filas, total, pagina, setPagina } = usePaginado('bitacora_cambios', f, '*', f.extra ? (q) => q.eq('tabla', f.extra) : null);
   return (
-    <div className="config-grid">
-      <section className="card" aria-labelledby="cambios-titulo">
-        <h2 id="cambios-titulo">Cambios en la configuración</h2>
-        <div className="filtros-grid filtros-bitacora">
-          <div className="field"><label htmlFor="bt-desde">Desde</label><input id="bt-desde" type="date" value={f.desde} onChange={cambiar('desde')} /></div>
-          <div className="field"><label htmlFor="bt-hasta">Hasta</label><input id="bt-hasta" type="date" value={f.hasta} onChange={cambiar('hasta')} /></div>
-          <div className="field"><label htmlFor="bt-tabla">Apartado</label>
-            <select id="bt-tabla" value={f.tabla} onChange={cambiar('tabla')}><option value="">Todos</option>{Object.entries(TABLAS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
+    <>
+      <Filtros f={f} setF={setF}>
+        <div className="field"><label>Apartado<select value={f.extra} onChange={(e) => setF({ ...f, extra: e.target.value })}>
+          <option value="">Todos</option>{Object.entries(TABLAS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label></div>
+      </Filtros>
+      {filas === null ? <p className="muted">Cargando…</p> : !filas.length ? <p className="vacio">Sin cambios en estas fechas.</p> : porDia(filas).map((g) => (
+        <div key={g.dia} className="bitacora-dia">
+          <h3>{capital(fmtDiaLargo.format(g.fecha))}</h3>
+          <ul>{g.filas.map((b) => (
+            <li key={b.id}><span className="bit-hora">{fmtHora.format(new Date(b.created_at))}</span>
+              <span><strong>{ACCIONES[b.accion]}</strong>{['reenvio', 'invitacion', 'depuracion', 'cancelacion', 'respaldo', 'restauracion', 'apertura', 'exportacion', 'mfa', 'contrasena', 'transferencia'].includes(b.accion) ? '' : ` de ${TABLAS[b.tabla] ?? b.tabla}`}: {etiqueta(b)}
+                <span className="muted small"> · {b.usuario_email ?? 'Sistema'}{cambios(b) ? ` · cambió: ${cambios(b)}` : ''}</span></span></li>
+          ))}</ul>
         </div>
-        {filas === null ? <p className="muted">Cargando…</p> : !filas.length ? <p className="vacio">Sin cambios en estas fechas.</p> : grupos.map((g) => (
-          <div key={g.dia} className="bitacora-dia">
-            <h3>{fmtDiaLargo.format(g.fecha).replace(/^./, (c) => c.toUpperCase())}</h3>
-            <ul>{g.filas.map((b) => (
-              <li key={b.id}><span className="bit-hora">{fmtHora.format(new Date(b.created_at))}</span>
-                <span><strong>{ACCIONES[b.accion]}</strong>{['reenvio', 'invitacion', 'depuracion', 'cancelacion', 'respaldo', 'restauracion'].includes(b.accion) ? '' : ` de ${TABLAS[b.tabla] ?? b.tabla}`}: {etiqueta(b)}
-                  <span className="muted small"> · {b.usuario_email ?? 'Sistema'}{cambios(b) ? ` · cambió: ${cambios(b)}` : ''}</span></span></li>
-            ))}</ul>
-          </div>
-        ))}
-        <div className="paginacion">
-          <span className="muted small">{total ? `${pagina * POR_PAGINA + 1}–${Math.min(total, (pagina + 1) * POR_PAGINA)} de ${total}` : ''}</span>
-          <span>
-            <button type="button" className="btn btn-secondary btn-compact" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</button>
-            <span className="small">Página {pagina + 1} de {paginas}</span>
-            <button type="button" className="btn btn-secondary btn-compact" disabled={pagina + 1 >= paginas} onClick={() => setPagina(pagina + 1)}>Siguiente</button>
-          </span>
-        </div>
-      </section>
-      <section className="card" aria-labelledby="bit-titulo">
-        <h2 id="bit-titulo">Reportes enviados</h2>
-        <ol className="bitacora">
-          {!reportes.length && <li className="muted">Aún no se ha enviado ningún reporte.</li>}
-          {pagRep.visibles.map((b, i) => (
-            <li key={i}><span className="bit-fecha">{fmtFechaHora.format(new Date(b.created_at))}</span>
-              <span>{ORIGEN[b.origen] ?? b.origen}{b.filtros?.alcance === 'todas' ? ' (todas las empresas)' : b.filtros?.alcance === 'principal' ? ' (solo empresa principal)' : ''}: {b.total_registros} visitas a {b.destinatarios.join(', ')}
-                {b.reporte_id && <> · <a href={`#reporte=${b.reporte_id}`}>Ver</a></>}</span></li>
-          ))}
-        </ol>
-        {pagRep.controles}
-      </section>
-      <Incidencias />
-    </div>
+      ))}
+      <Paginacion pagina={pagina} setPagina={setPagina} total={total} />
+    </>
   );
 }
 
-const TIPOS_INC = { fuera_horario: 'Fuera de horario', dispositivo_nuevo: 'Dispositivo nuevo', intento_fallido: 'Intento fallido', intentos_fallidos: 'Intentos fallidos', red: 'Red o Internet', aplicacion: 'Aplicación' };
-const SEVERIDAD = { critico: 'Sospechoso', aviso: 'Aviso', info: 'Informativo' };
-
-/** Incidencias: accesos fuera de horario o desde dispositivos nuevos, intentos fallidos, errores de red y de la aplicación. */
-function Incidencias() {
-  const [f, setF] = useState(() => ({ desde: ymd(new Date(Date.now() - 7 * 864e5)), hasta: ymd(new Date()), tipo: '' }));
-  const [pagina, setPagina] = useState(0);
-  const [filas, setFilas] = useState(null);
-  const [total, setTotal] = useState(0);
-  useEffect(() => {
-    setFilas(null);
-    let q = supabase.from('incidencias').select('*', { count: 'exact' })
-      .gte('created_at', `${f.desde}T00:00:00-06:00`).lte('created_at', `${f.hasta}T23:59:59.999-06:00`)
-      .order('created_at', { ascending: false }).range(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA - 1);
-    if (f.tipo) q = q.eq('tipo', f.tipo);
-    q.then(({ data, count }) => { setFilas(data ?? []); setTotal(count ?? 0); });
-  }, [f, pagina]);
-  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
-  const cambiar = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setPagina(0); };
+function Reportes({ f, setF }) {
+  const origenes = { automatico: ['programado', 'automatico'], panel: ['panel'] };
+  const { filas, total, pagina, setPagina } = usePaginado('bitacora_reportes', f, 'id, created_at, origen, destinatarios, total_registros, reporte_id, filtros',
+    f.extra ? (q) => q.in('origen', origenes[f.extra]) : null);
   return (
-    <section className="card incidencias" aria-labelledby="inc-titulo">
-      <h2 id="inc-titulo">Incidencias</h2>
+    <>
+      <Filtros f={f} setF={setF}>
+        <div className="field"><label>Origen<select value={f.extra} onChange={(e) => setF({ ...f, extra: e.target.value })}>
+          <option value="">Todos</option><option value="automatico">Reporte automático</option><option value="panel">Envío manual</option></select></label></div>
+      </Filtros>
+      {filas === null ? <p className="muted">Cargando…</p> : !filas.length ? <p className="vacio">Sin reportes enviados en estas fechas.</p> : porDia(filas).map((g) => (
+        <div key={g.dia} className="bitacora-dia">
+          <h3>{capital(fmtDiaLargo.format(g.fecha))}</h3>
+          <ul>{g.filas.map((b, i) => (
+            <li key={b.id ?? i}><span className="bit-hora">{fmtHora.format(new Date(b.created_at))}</span>
+              <span><strong>{ORIGEN[b.origen] ?? b.origen}</strong>{b.filtros?.alcance === 'todas' ? ' (todas las empresas)' : b.filtros?.alcance === 'principal' ? ' (solo empresa principal)' : ''}: {b.total_registros} visitas
+                <span className="muted small"> · {(b.destinatarios ?? []).join(', ')}</span>{b.reporte_id && <> · <a href={`#reporte=${b.reporte_id}`}>Ver</a></>}</span></li>
+          ))}</ul>
+        </div>
+      ))}
+      <Paginacion pagina={pagina} setPagina={setPagina} total={total} />
+    </>
+  );
+}
+
+function Incidencias({ f, setF }) {
+  const { filas, total, pagina, setPagina } = usePaginado('incidencias', f, '*', f.extra ? (q) => q.eq('tipo', f.extra) : null);
+  return (
+    <>
       <p className="muted small">Accesos fuera del horario de recepción o desde dispositivos nuevos, intentos fallidos de inicio de sesión, y errores de red o de la aplicación con su posible causa. Se conservan 90 días.</p>
-      <div className="filtros-grid filtros-bitacora">
-        <div className="field"><label htmlFor="in-desde">Desde</label><input id="in-desde" type="date" value={f.desde} onChange={cambiar('desde')} /></div>
-        <div className="field"><label htmlFor="in-hasta">Hasta</label><input id="in-hasta" type="date" value={f.hasta} onChange={cambiar('hasta')} /></div>
-        <div className="field"><label htmlFor="in-tipo">Tipo</label>
-          <select id="in-tipo" value={f.tipo} onChange={cambiar('tipo')}><option value="">Todos</option>{Object.entries(TIPOS_INC).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
-      </div>
+      <Filtros f={f} setF={setF}>
+        <div className="field"><label>Tipo<select value={f.extra} onChange={(e) => setF({ ...f, extra: e.target.value })}>
+          <option value="">Todos</option>{Object.entries(TIPOS_INC).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label></div>
+      </Filtros>
       {filas === null ? <p className="muted">Cargando…</p> : !filas.length ? <p className="vacio">Sin incidencias en estas fechas.</p> : (
         <ul className="lista-incidencias">{filas.map((x) => (
           <li key={x.id} className={`inc-${x.severidad}`}>
@@ -143,12 +166,30 @@ function Incidencias() {
           </li>
         ))}</ul>
       )}
-      {total > POR_PAGINA && <div className="paginacion">
-        <span className="muted small">{pagina * POR_PAGINA + 1}–{Math.min(total, (pagina + 1) * POR_PAGINA)} de {total}</span>
-        <span><button type="button" className="btn btn-secondary btn-compact" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</button>
-          <span className="small">Página {pagina + 1} de {paginas}</span>
-          <button type="button" className="btn btn-secondary btn-compact" disabled={pagina + 1 >= paginas} onClick={() => setPagina(pagina + 1)}>Siguiente</button></span>
-      </div>}
+      <Paginacion pagina={pagina} setPagina={setPagina} total={total} />
+    </>
+  );
+}
+
+export default function Bitacora() {
+  const [pestana, setPestana] = useState('cambios');
+  // Cada pestaña guarda sus propios filtros (por omisión, el mes actual)
+  const [filtros, setFiltros] = useState(() => Object.fromEntries(PESTANAS.map(([k]) => [k, { ...RAPIDOS.mes(), extra: '' }])));
+  const f = filtros[pestana];
+  const setF = (v) => setFiltros({ ...filtros, [pestana]: v });
+  return (
+    <section className="card bitacora-pestanas" aria-labelledby="bit-titulo">
+      <h2 id="bit-titulo">Bitácora</h2>
+      <div className="bit-pestanas" role="tablist" aria-label="Tipo de registro">
+        {PESTANAS.map(([k, t]) => (
+          <button key={k} type="button" role="tab" aria-selected={pestana === k} className="bit-pestana" onClick={() => setPestana(k)}>{t}</button>
+        ))}
+      </div>
+      <div role="tabpanel">
+        {pestana === 'cambios' && <Cambios f={f} setF={setF} />}
+        {pestana === 'reportes' && <Reportes f={f} setF={setF} />}
+        {pestana === 'incidencias' && <Incidencias f={f} setF={setF} />}
+      </div>
     </section>
   );
 }

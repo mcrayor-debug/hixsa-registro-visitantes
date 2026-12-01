@@ -2,6 +2,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../public/styles.css';
 import './panel.css';
+import './tema-oscuro.css';
+import './lib/tema.js';
 import App from './App.jsx';
 import { ToastProvider } from './components/ui.jsx';
 

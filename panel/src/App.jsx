@@ -19,6 +19,7 @@ import VerificarIdentidad from './components/VerificarIdentidad.jsx';
 import CampoContrasena from './components/CampoContrasena.jsx';
 import { ActivarMfa, NuevaContrasena, VerificarMfa } from './components/acceso/Acceso.jsx';
 import { fijarMarcaAgua, registrarVerificador } from './lib/seguridad.js';
+import { aplicarTema } from './lib/tema.js';
 import { evaluarContrasena } from './lib/contrasenas.js';
 import { invocar } from './lib/supabase.js';
 import { quitarFotoUsuario, subirFotoUsuario } from './lib/usuarios.js';
@@ -99,7 +100,7 @@ export default function App() {
 
   async function entrar(user, opciones = {}) {
     const { data: p } = await supabase.from('perfiles')
-      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, debe_cambiar_password, roles(id, nombre, secciones, alcance, puede_exportar)')
+      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, debe_cambiar_password, tema, roles(id, nombre, secciones, alcance, puede_exportar)')
       .eq('id', user.id).maybeSingle();
     if (!p || !p.activo) {
       await supabase.auth.signOut();
@@ -121,10 +122,11 @@ export default function App() {
         : acceso === 'recuperar' ? 'recuperar' : p.debe_cambiar_password ? 'password' : 'listo';
     if (paso !== 'listo') { setAcceso(paso); setCargando(false); return; }
     const { data: fresco } = await supabase.from('perfiles')
-      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, debe_cambiar_password, roles(id, nombre, secciones, alcance, puede_exportar)')
+      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, debe_cambiar_password, tema, roles(id, nombre, secciones, alcance, puede_exportar)')
       .eq('id', p.id).maybeSingle();
     await recargarContexto();
     fijarMarcaAgua((fresco ?? p).nombre);
+    aplicarTema((fresco ?? p).tema ?? 'claro'); // el tema elegido por el usuario, en cualquier dispositivo
     setPerfil(fresco ?? p);
     setAcceso('listo');
     setError('');
@@ -254,7 +256,7 @@ export default function App() {
       {perfil && <VerificarIdentidad solicitud={verif} perfil={perfil} onResultado={(ok) => { verif?.resolve(ok); setVerif(null); }} />}
       {perfil && <CambiarPassword abierto={dialogo === 'password'} perfil={perfil} onCerrar={() => setDialogo(null)} />}
       {perfil && <MiPerfil abierto={dialogo === 'perfil'} perfil={perfil} onCerrar={() => setDialogo(null)}
-        onCambio={(foto_path) => setPerfil({ ...perfil, foto_path })} abrirPassword={() => setDialogo('password')} salir={salir} />}
+        onCambio={(foto_path) => setPerfil({ ...perfil, foto_path })} onTema={(tema) => setPerfil({ ...perfil, tema })} abrirPassword={() => setDialogo('password')} salir={salir} />}
     </>
   );
 }
@@ -288,7 +290,7 @@ function CambiarPassword({ abierto, perfil, onCerrar }) {
 }
 
 /** Mi perfil: cada usuario cambia su propia foto. */
-function MiPerfil({ abierto, perfil, onCerrar, onCambio, abrirPassword, salir }) {
+function MiPerfil({ abierto, perfil, onCerrar, onCambio, onTema, abrirPassword, salir }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const toast = useToast();
@@ -322,6 +324,7 @@ function MiPerfil({ abierto, perfil, onCerrar, onCambio, abrirPassword, salir })
           <input type="file" accept="image/*" className="sr-only" disabled={ocupado} onChange={(e) => e.target.files?.[0] && cambiar(e.target.files[0])} /></label>
         {perfil.foto_path && <button type="button" className="link-btn" onClick={quitar}>Quitar foto</button>}
       </div>
+      <SeccionTema perfil={perfil} onCambio={onTema} />
       <SeccionMfa perfil={perfil} />
       <p className="hint">Tu nombre, correo y celular los cambia un administrador en Configuración → Usuarios.</p>
       <Mensaje>{error}</Mensaje>
@@ -354,6 +357,28 @@ function SeccionMfa({ perfil }) {
             if (error) return toast('Para desactivarla, primero verifica tu código al iniciar sesión.');
             cargar(); toast('Verificación en dos pasos desactivada.');
           }}>Desactivar</button>}
+    </div>
+  );
+}
+
+/** Mi perfil → apariencia del panel: Claro, Oscuro o Automático (se guarda en el usuario). */
+function SeccionTema({ perfil, onCambio }) {
+  const toast = useToast();
+  const actual = perfil.tema ?? 'claro';
+  async function elegir(t) {
+    if (t === actual) return;
+    aplicarTema(t); onCambio(t);
+    const { error } = await supabase.from('perfiles').update({ tema: t }).eq('id', perfil.id);
+    if (error) toast('El tema se aplicó en este equipo, pero no se pudo guardar en tu usuario.');
+  }
+  return (
+    <div className="tema-perfil">
+      <p><strong>Apariencia</strong><br /><span className="small muted">Automático sigue la configuración de tu equipo. Se guarda en tu usuario.</span></p>
+      <div className="segmentado" role="radiogroup" aria-label="Apariencia del panel">
+        {[['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático']].map(([k, t]) => (
+          <button key={k} type="button" role="radio" aria-checked={actual === k} onClick={() => elegir(k)}>{t}</button>
+        ))}
+      </div>
     </div>
   );
 }

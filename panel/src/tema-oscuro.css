@@ -1,0 +1,109 @@
+/* GENERADO por scripts/generar-tema-oscuro.py — no editar a mano. */
+
+html[data-tema="oscuro"] ::placeholder { color: #A1A1A8; }
+html[data-tema="oscuro"] input:hover, html[data-tema="oscuro"] textarea:hover { border-color: #2E2E33; }
+html[data-tema="oscuro"] .chip input:checked + span { color: #0A0A0A; }
+html[data-tema="oscuro"] .status { background: #341C19; color: #E5938A; }
+html[data-tema="oscuro"] .btn { color: #0A0A0A; }
+html[data-tema="oscuro"] .btn-secondary:hover { color: #0A0A0A; }
+html[data-tema="oscuro"] .btn-personal { color: #0A0A0A; }
+html[data-tema="oscuro"] .empresa-boton-grande .empresa-pie { color: #0A0A0A; }
+html[data-tema="oscuro"] .recurrente-msg[data-tipo="ok"] { color: #8AE6BD; }
+html[data-tema="oscuro"] .pass-aprobacion { color: #F4D37B !important; background: #342D19; }
+html[data-tema="oscuro"] .hint-especial { color: #F4D37B !important; background: #342D19; }
+html[data-tema="oscuro"] .topbar { color: #0A0A0A; }
+html[data-tema="oscuro"] .status[data-tipo="ok"] { background: #193424; color: #8AE6BD; }
+html[data-tema="oscuro"] .chip-btn[aria-pressed="true"] { color: #0A0A0A; }
+html[data-tema="oscuro"] .tabla th { background: #151517; }
+html[data-tema="oscuro"] .tabla td { border-bottom: 1px solid #2E2E33; }
+html[data-tema="oscuro"] .tabla tbody tr:hover { background: #151517; }
+html[data-tema="oscuro"] .pill { background: #1B2631; }
+html[data-tema="oscuro"] .pill.ok { background: #193424; color: #8AE6BD; }
+html[data-tema="oscuro"] .pill.error { background: #341C19; color: #E5938A; }
+html[data-tema="oscuro"] .pill.estado-programada { color: #7ECFF1; }
+html[data-tema="oscuro"] .pill.estado-curso { color: #0A0A0A; }
+html[data-tema="oscuro"] .pill.estado-concluida { background: #1B2631; }
+html[data-tema="oscuro"] .bitacora li { border-bottom: 1px solid #2E2E33; }
+html[data-tema="oscuro"] .pill.estado-sitio { color: #0A0A0A; }
+html[data-tema="oscuro"] .pill.estado-esperada { background: #342A19; color: #F4CD7B; }
+html[data-tema="oscuro"] .pill.estado-ausente { background: #341C19; color: #E5938A; }
+html[data-tema="oscuro"] .escaner { background: #2A2A2E; }
+html[data-tema="oscuro"] .ficha-ok { color: #8AE6BD; background: #193424; }
+html[data-tema="oscuro"] .hoy-item { border-bottom: 1px solid #2E2E33; }
+html[data-tema="oscuro"] .ranking-barra { background: #1B2631; }
+html[data-tema="oscuro"] .status[data-tipo="aviso"] { background: #342D19; color: #F4D37B; }
+html[data-tema="oscuro"] .icon-btn-peligro:hover { background: #341C19; }
+html[data-tema="oscuro"] .pill.estado-pendiente { background: #342D19; color: #F4D37B; }
+html[data-tema="oscuro"] .pill.estado-rechazada { background: #341C19; color: #E5938A; }
+html[data-tema="oscuro"] .pill.aviso { background: #342D19; color: #F4D37B; }
+html[data-tema="oscuro"] .pill.restringido { background: #342819; color: #F4BD7B; }
+html[data-tema="oscuro"] .alerta-aviso { background: #342D19; color: #F4D37B; }
+html[data-tema="oscuro"] .alerta-restringido { background: #342819; color: #F4BD7B; }
+html[data-tema="oscuro"] .alerta-bloqueado { background: #341C19; color: #E5938A; }
+html[data-tema="oscuro"] .acceso-denegado { background: #341C19; }
+html[data-tema="oscuro"] .btn-aprobar:hover { background: #2A2A2E; }
+html[data-tema="oscuro"] .barra-duo { background: #1B2631; }
+html[data-tema="oscuro"] .borrado { border-color: #6F322A; }
+html[data-tema="oscuro"] .borrado-previa { background: #341C19; }
+html[data-tema="oscuro"] .usuario-boton:hover { background: rgba(255, 255, 255, 0.08); }
+html[data-tema="oscuro"] .campana-boton:hover { background: rgba(255, 255, 255, 0.08); }
+html[data-tema="oscuro"] .cal-dia.finde { background: #1C2530; }
+html[data-tema="oscuro"] .cal-dia.pocas { background: #192B34; border-color: #2A5B6F; }
+html[data-tema="oscuro"] .cal-dia.normal { background: #214663; }
+html[data-tema="oscuro"] .cal-dia.muchas { background: #634621; }
+html[data-tema="oscuro"] .cal-dia.festivo { background: #341C19; color: #E99087; border-color: #6F312A; }
+html[data-tema="oscuro"] .btn-cancelar { border-color: #6F312A; }
+html[data-tema="oscuro"] .proteccion { border-color: #6F312A; }
+html[data-tema="oscuro"] .festivo-horas { background: #342D19; }
+html[data-tema="oscuro"] .cal-dia.especial { background: #635221; color: #F4D37B; }
+html[data-tema="oscuro"] .avatar-usuario-texto { color: #DCE6F5; }
+html[data-tema="oscuro"] .avatar-visitante { color: #F4BF7B !important; }
+html[data-tema="oscuro"] .reglas-contrasena li.ok { color: #8BE5B1; }
+html[data-tema="oscuro"] .caja-principal { background: #342D19; }
+html[data-tema="oscuro"] .caja-principal p { color: #F4D37B; }
+html[data-tema="oscuro"] .status.aviso { color: #F4D37B; background: #342D19; }
+html[data-tema="oscuro"] .lista-incidencias li.inc-critico { background: #341C19; }
+html[data-tema="oscuro"] .lista-incidencias li.inc-critico .inc-tipo { color: #E99087; }
+html[data-tema="oscuro"] .lista-incidencias li.inc-aviso { background: #342D19; }
+html[data-tema="oscuro"] .lista-incidencias li.inc-aviso .inc-tipo { color: #F4D37B; }
+html[data-tema="oscuro"] .bit-pestana[aria-selected="true"] { color: #0A0A0A; }
+html[data-tema="oscuro"] .segmentado button[aria-checked="true"] { color: #0A0A0A; }
+
+/* ---------- Variables y piezas generales ---------- */
+html[data-tema="oscuro"] {
+  color-scheme: dark;
+  --hx-navy: #E8E8EA; --hx-navy-deep: #FFFFFF; --hx-cyan-soft: #1F1F23;
+  --hx-ink: #E8E8EA; --hx-muted: #A1A1A8; --hx-line: #2E2E33;
+  --hx-surface: #0A0A0A; --hx-white: #151517;
+  --hx-error: #FF8A80; --hx-success: #5FD08D;
+  --ring: 0 0 0 3px rgba(255, 255, 255, 0.35);
+}
+html[data-tema="oscuro"] body { background: #0A0A0A; color: #E8E8EA; }
+/* Barra superior negra con texto blanco; pestaña activa en blanco */
+html[data-tema="oscuro"] .topbar { background: #000000; border-bottom: 1px solid #222225; }
+html[data-tema="oscuro"] .topbar, html[data-tema="oscuro"] .topbar-title, html[data-tema="oscuro"] .topbar-seccion,
+html[data-tema="oscuro"] .usuario-boton, html[data-tema="oscuro"] .hamburguesa, html[data-tema="oscuro"] .campana-boton { color: #F2F2F3; }
+html[data-tema="oscuro"] .tab { color: #B8B8BD; }
+html[data-tema="oscuro"] .tab[aria-selected="true"] { background: #E8E8EA; color: #0A0A0A; }
+html[data-tema="oscuro"] .usuario-rol { color: #8E8E94; }
+html[data-tema="oscuro"] .punto-auditoria { box-shadow: 0 0 0 2px #000000; }
+/* Botones neutros */
+html[data-tema="oscuro"] .btn:not(.btn-secondary):not(.btn-peligro) { background: #E8E8EA; color: #0A0A0A; border-color: #E8E8EA; }
+html[data-tema="oscuro"] .btn:not(.btn-secondary):not(.btn-peligro):hover { background: #FFFFFF; }
+html[data-tema="oscuro"] .btn-secondary { background: transparent; color: #E8E8EA; border-color: #4A4A50; }
+html[data-tema="oscuro"] .chip-btn[aria-pressed="true"], html[data-tema="oscuro"] .bit-pestana[aria-selected="true"] { background: #E8E8EA; color: #0A0A0A; border-color: #E8E8EA; }
+/* Campos */
+html[data-tema="oscuro"] input, html[data-tema="oscuro"] select, html[data-tema="oscuro"] textarea { background: #0F0F11; color: #E8E8EA; border-color: #3A3A3F; }
+html[data-tema="oscuro"] input::placeholder, html[data-tema="oscuro"] textarea::placeholder { color: #6F6F76; }
+/* Gráficas: rejilla, ejes, leyendas y azul de las barras más luminoso */
+html[data-tema="oscuro"] .recharts-cartesian-grid line { stroke: #2A2A2E; }
+html[data-tema="oscuro"] .recharts-text, html[data-tema="oscuro"] .recharts-cartesian-axis-tick-value tspan { fill: #A1A1A8; }
+html[data-tema="oscuro"] .recharts-legend-item-text { color: #D0D0D4 !important; }
+html[data-tema="oscuro"] .recharts-default-tooltip { background: #151517 !important; border-color: #2E2E33 !important; color: #E8E8EA; }
+html[data-tema="oscuro"] [fill="#0047BA"] { fill: #4C8DF6; }
+html[data-tema="oscuro"] .recharts-sector { stroke: #151517; }
+/* Fondo detrás de los diálogos: negro translúcido */
+html[data-tema="oscuro"] dialog::backdrop, html[data-tema="oscuro"] .dialog-fondo, html[data-tema="oscuro"] .cajon-fondo { background: rgba(0, 0, 0, 0.7); }
+/* Pie de página e imágenes de pase: se conservan como en claro */
+html[data-tema="oscuro"] .pie-hixsa { --hx-white: #FFFFFF; }
+
