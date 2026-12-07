@@ -8,7 +8,8 @@ ICONOS = '''shield-check log-in log-out door-open door-closed user-plus user-sea
 check-check mail mail-plus send download upload camera image trash-2 plus pencil search eye eye-off refresh-cw
 calendar-plus chevron-left chevron-right building-2 key-round circle-user circle-help sparkles copy shield-off
 rotate-ccw arrow-left-right calendar database printer ban lock-open filter eraser layout-dashboard
-file-chart-column settings sun moon moon-star sun-moon history settings-2 triangle-alert bell'''.split()
+file-chart-column settings sun moon moon-star sun-moon history settings-2 triangle-alert bell
+users shield id-card user-check database-zap'''.split()
 
 def interior(nombre):
     svg = (ORIGEN / f'{nombre}.svg').read_text(encoding='utf8')

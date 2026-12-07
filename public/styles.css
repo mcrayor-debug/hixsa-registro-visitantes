@@ -397,6 +397,7 @@ select:focus-visible { outline: none; border-color: var(--hx-cyan); box-shadow: 
 
 .staff-link {
   align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 0.375rem;
   font-size: 0.8125rem;
   color: rgba(255, 255, 255, 0.7);
   text-underline-offset: 3px;
@@ -487,7 +488,7 @@ body { font-size: 1.0625rem; }
 }
 .logo-sitio { display: block; height: 48px; width: auto; }
 .btn-personal {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.125rem;
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 1.125rem;
   font: 700 0.9375rem var(--font-body); color: var(--hx-white); text-decoration: none;
   background: var(--hx-navy); border-radius: 999px;
 }
@@ -615,7 +616,7 @@ body { font-size: 1.0625rem; }
    v4.3.0: pie de página con la identidad de HIXSA (formulario, páginas públicas y panel)
    ===================================================================== */
 .pie-hixsa { margin-top: 2.5rem; font-family: var(--font-body); }
-.pie-oscuro { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem 2rem; align-items: center; padding: 1.25rem 1.5rem 0.875rem; color: #fff; background: #0B2A5B; }
+.pie-oscuro { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.25rem 2rem; align-items: center; padding: 1.5rem 1.5rem 1rem; color: #fff; background: #0B2A5B; }
 .pie-logo { color: #fff; text-decoration: none; }
 .pie-logo img { display: block; height: 28px; width: auto; }
 .pie-logo span { display: block; margin-top: 0.25rem; font-size: 0.6875rem; color: #B5C7E3; }
@@ -625,17 +626,19 @@ body { font-size: 1.0625rem; }
 .pie-redes a { display: inline-grid; place-items: center; width: 34px; height: 34px; color: #fff; border-radius: 50%; }
 .pie-redes a:hover { background: rgba(255, 255, 255, 0.12); }
 .pie-redes a:focus-visible, .pie-logo:focus-visible, .pie-legal a:focus-visible { outline: 2px solid #FFCD00; outline-offset: 2px; }
-.pie-empresas { grid-column: 1 / -1; justify-self: stretch; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.75rem 1.75rem; padding-top: 0.75rem; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.pie-empresas { grid-column: 1 / -1; justify-self: stretch; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1rem 2rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.14); }
 .pie-empresas[hidden] { display: none; }
 .pie-empresas img { height: 24px; width: auto; filter: brightness(0) invert(1); }
 .pie-empresas span { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; color: #FFFFFF; }
-.pie-legal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.25rem 1.5rem 0.75rem; font-size: 0.75rem; color: #B5C7E3; background: #0B2A5B; }
+.pie-legal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.5rem 1.5rem 1rem; font-size: 0.75rem; color: #B5C7E3; background: #0B2A5B; }
 .pie-legal a { color: #E6F1FB; }
 .pie-franja { display: grid; grid-template-columns: repeat(4, 1fr); height: 4px; }
 .pie-franja span:nth-child(1) { background: #0047BA; } .pie-franja span:nth-child(2) { background: #00A9E0; }
 .pie-franja span:nth-child(3) { background: #F38A00; } .pie-franja span:nth-child(4) { background: #FFCD00; }
 @media (max-width: 760px) {
-  .pie-oscuro { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-  .pie-logo { display: flex; flex-direction: column; align-items: center; }
-  .pie-legal { justify-content: center; text-align: center; }
+  .pie-oscuro { grid-template-columns: 1fr; justify-items: center; gap: 1.25rem; padding: 1.75rem 1.25rem 1.25rem; text-align: center; }
+  .pie-logo { display: flex; flex-direction: column; align-items: center; width: min(260px, 75%); padding-bottom: 1.25rem; border-bottom: 1px solid rgba(255, 255, 255, 0.25); }
+  .pie-socios { gap: 1rem 1.25rem; }
+  .pie-empresas { gap: 1rem 1.5rem; padding-top: 1.25rem; }
+  .pie-legal { flex-direction: column; align-items: center; justify-content: center; gap: 0.375rem; padding: 0.25rem 1.25rem 1.25rem; text-align: center; }
 }

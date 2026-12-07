@@ -18,7 +18,7 @@ const Tarjeta = ({ titulo, children, onSalir }) => (
     <div className="card login-card acceso-card">
       <h1 id="acc-titulo">{titulo}</h1>
       {children}
-      {onSalir && <button type="button" className="link-btn acceso-salir" onClick={onSalir}>Salir</button>}
+      {onSalir && <button type="button" className="link-btn acceso-salir" data-icono="log-out" onClick={onSalir}>Cerrar sesión</button>}
     </div>
   </section>
 );

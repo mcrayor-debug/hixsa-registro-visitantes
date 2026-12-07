@@ -1,5 +1,19 @@
 # Historial de versiones
 
+## 4.3.4 (diciembre 2026)
+
+### Nuevo
+- **Borrar notificaciones** de la campana: ✕ en cada una y *Borrar todas*. Solo se ocultan para quien lo pide; las incidencias siguen en *Bitácora*.
+- **Bitácora:** filtro rápido *Mes pasado*.
+- Íconos en los apartados de *Configuración*, en las pestañas de *Bitácora*, en *Acceso para personal* y en *Cerrar sesión*.
+
+### Cambios
+- Pie de página: íconos blancos de ELOTHE, ACUYO, AXOKEN y SYS INTANGIBLES (antes salían como cuadros blancos). Un logo con fondo se muestra con el nombre de la empresa en lugar de un cuadro. En modo auditoría no se muestra la fila de empresas. Línea bajo el logo de HIXSA en celular y espacios más parejos.
+- *Salir* ahora dice **Cerrar sesión** (menú de la foto, menú hamburguesa, *Mi perfil* y pantalla del código).
+- Formulario de visitantes: se quitó la dirección bajo la hora de entrada (sigue en el pie).
+- Celular: la ventana de notificaciones se ajusta al ancho de la pantalla.
+- Migración `20261209_v4_3_4.sql`.
+
 ## 4.3.3 (diciembre 2026)
 
 ### Nuevo

@@ -3,6 +3,7 @@
 // Valida, envía a la Edge Function `registrar-visita` y muestra el pase QR.
 // =====================================================================
 import { observarIconos } from './iconos.js';
+import { pintarPie } from './pie.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 
 const TZ = 'America/Mexico_City';
@@ -142,18 +143,7 @@ async function cargarPublico() {
   pintarBienvenida();
   // Pie de página: empresas del grupo (en modo auditoría, ninguna)
   const pie = document.getElementById('pie-grupo');
-  if (pie) {
-    // Ícono de HIXSA primero; INSITECH con su ícono (el árbol). En auditoría, solo HIXSA.
-    const grupo = [{ nombre: 'HIXSA', logo_url: '/img/favicon.svg' },
-      ...(publico.modo_auditoria ? [] : (publico.empresas ?? []).filter((e) => !e.es_principal)
-        .map((e) => (/^insitech$/i.test(e.nombre.trim()) ? { ...e, logo_url: '/img/pie/insitech.png' } : e)))];
-    pie.replaceChildren(...grupo.map((e) => {
-      const n = document.createElement(e.logo_url ? 'img' : 'span');
-      if (e.logo_url) { n.src = e.logo_url; n.alt = e.nombre; n.title = e.nombre; n.loading = 'lazy'; } else n.textContent = e.nombre;
-      return n;
-    }));
-    pie.hidden = !grupo.length;
-  }
+  if (pie) pintarPie(pie, publico.empresas ?? [], publico.modo_auditoria);
   const H = horarioDe(els.fe.value);
   if (!esDiaHabil(els.fe.value) || els.he.value < H.apertura || els.he.value > H.ultima_entrada) horarioPorDefecto(); // ya con festivos y horario
   avisoEspecial();

@@ -34,6 +34,13 @@ const RAPIDOS = {
   hoy: () => ({ desde: hoyCdmx(), hasta: hoyCdmx() }),
   ayer: () => { const d = ymd(new Date(Date.now() - 864e5)); return { desde: d, hasta: d }; },
   mes: () => ({ desde: `${hoyCdmx().slice(0, 7)}-01`, hasta: hoyCdmx() }),
+  pasado: () => {
+    const [a, m] = hoyCdmx().slice(0, 7).split('-').map(Number);
+    const [pa, pm] = m === 1 ? [a - 1, 12] : [a, m - 1];
+    const ultimo = new Date(Date.UTC(pa, pm, 0)).getUTCDate();
+    const mm = String(pm).padStart(2, '0');
+    return { desde: `${pa}-${mm}-01`, hasta: `${pa}-${mm}-${ultimo}` };
+  },
 };
 const capital = (t) => t.replace(/^./, (c) => c.toUpperCase());
 
@@ -43,7 +50,7 @@ function Filtros({ f, setF, children }) {
   return (
     <div className="bit-filtros">
       <div className="bit-rapidos" role="group" aria-label="Periodo rápido">
-        {[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mes', 'Este mes']].map(([k, t]) => (
+        {[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mes', 'Este mes'], ['pasado', 'Mes pasado']].map(([k, t]) => (
           <button key={k} type="button" className="chip-btn" aria-pressed={activo === k} onClick={() => setF({ ...f, ...RAPIDOS[k]() })}>{t}</button>
         ))}
       </div>
@@ -182,7 +189,7 @@ export default function Bitacora() {
       <h2 id="bit-titulo">Bitácora</h2>
       <div className="bit-pestanas" role="tablist" aria-label="Tipo de registro">
         {PESTANAS.map(([k, t]) => (
-          <button key={k} type="button" role="tab" aria-selected={pestana === k} className="bit-pestana" onClick={() => setPestana(k)}>{t}</button>
+          <button key={k} type="button" role="tab" aria-selected={pestana === k} className="bit-pestana" data-icono={{ cambios: 'settings-2', reportes: 'send', incidencias: 'triangle-alert' }[k]} onClick={() => setPestana(k)}>{t}</button>
         ))}
       </div>
       <div role="tabpanel">

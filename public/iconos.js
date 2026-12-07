@@ -6,7 +6,7 @@
 const REGLAS = [
   [/^(verificar|verificando|activar verificacion)/, 'shield-check'],
   [/^(entrar|entrando)/, 'log-in'],
-  [/^(salir|volver a iniciar)/, 'log-out'],
+  [/^(salir|cerrar sesion|volver a iniciar)/, 'log-out'],
   [/^registrar entrada/, 'door-open'],
   [/^registrar salida/, 'door-closed'],
   [/^(registrar|registrando)/, 'user-plus'],

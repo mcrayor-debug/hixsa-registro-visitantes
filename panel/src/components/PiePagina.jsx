@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { grupoPie, esOpaco } from '../../../public/pie.js';
 // Pie de página con la identidad de HIXSA (mismo diseño que public/index.html).
 // En modo auditoría no se muestran las demás empresas del grupo.
 export const SOCIOS = [
@@ -13,10 +15,9 @@ export const REDES = [
 ];
 
 export default function PiePagina({ empresas = [], auditoria = false }) {
-  // Íconos de las empresas en blanco, al centro de la franja azul (v4.3.3). HIXSA primero; INSITECH con su árbol. En auditoría, solo HIXSA.
-  const grupo = [{ id: 'hixsa', nombre: 'HIXSA', logo_url: '/img/favicon.svg' },
-    ...(auditoria ? [] : empresas.filter((e) => e.activa !== false && !e.es_principal)
-      .map((e) => (/^insitech$/i.test(e.nombre.trim()) ? { ...e, logo_url: '/img/pie/insitech.png' } : e)))];
+  // Íconos blancos de las empresas al centro de la franja azul; en auditoría no se muestra la fila (v4.3.4)
+  const grupo = grupoPie(empresas, auditoria);
+  const [conFondo, setConFondo] = useState({});   // logos con fondo: se muestra el nombre en lugar de un cuadro blanco
   return (
     <footer className="pie-hixsa">
       <div className="pie-oscuro">
@@ -33,9 +34,16 @@ export default function PiePagina({ empresas = [], auditoria = false }) {
             </a>
           ))}
         </div>
-        <div className="pie-empresas" aria-label="Empresas del grupo">
-          {grupo.map((e) => (e.logo_url ? <img key={e.id} src={e.logo_url} alt={e.nombre} title={e.nombre} loading="lazy" /> : <span key={e.id}>{e.nombre}</span>))}
-        </div>
+        {grupo.length > 0 && (
+          <div className="pie-empresas" aria-label="Empresas del grupo">
+            {grupo.map((e) => (e.logo_url && !conFondo[e.id]
+              ? <img key={e.id} src={e.logo_url} alt={e.nombre} title={e.nombre} loading="lazy"
+                  crossOrigin={e.propio || e.id === 'hixsa' ? undefined : 'anonymous'}
+                  onLoad={e.propio || e.id === 'hixsa' ? undefined : (ev) => { if (esOpaco(ev.currentTarget)) setConFondo((c) => ({ ...c, [e.id]: true })); }}
+                  onError={(ev) => { const i = ev.currentTarget; if (i.crossOrigin) { i.removeAttribute('crossorigin'); i.src = e.logo_url; } }} />
+              : <span key={e.id}>{e.nombre}</span>))}
+          </div>
+        )}
       </div>
       <div className="pie-legal">
         <span>Torre Mitikah, piso 17, CDMX · <a href="https://www.hixsa.com/sobre-nosotros/aviso-de-privacidad/" target="_blank" rel="noopener noreferrer">Aviso de privacidad</a></span>

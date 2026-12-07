@@ -105,7 +105,7 @@ export default function App() {
 
   async function entrar(user, opciones = {}) {
     const { data: p } = await supabase.from('perfiles')
-      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, debe_cambiar_password, tema, roles(id, nombre, secciones, alcance, puede_exportar)')
+      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, notificaciones_borradas_at, debe_cambiar_password, tema, roles(id, nombre, secciones, alcance, puede_exportar)')
       .eq('id', user.id).maybeSingle();
     if (!p || !p.activo) {
       await supabase.auth.signOut();
@@ -127,7 +127,7 @@ export default function App() {
         : acceso === 'recuperar' ? 'recuperar' : p.debe_cambiar_password ? 'password' : 'listo';
     if (paso !== 'listo') { setAcceso(paso); setCargando(false); return; }
     const { data: fresco } = await supabase.from('perfiles')
-      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, debe_cambiar_password, tema, roles(id, nombre, secciones, alcance, puede_exportar)')
+      .select('id, email, nombre, rol, activo, celular, foto_path, notificaciones_leidas_at, notificaciones_borradas_at, debe_cambiar_password, tema, roles(id, nombre, secciones, alcance, puede_exportar)')
       .eq('id', p.id).maybeSingle();
     await recargarContexto();
     fijarMarcaAgua((fresco ?? p).nombre);
@@ -192,7 +192,8 @@ export default function App() {
                   onClick={() => setTab(t.id)}>{t.texto}</button>
               ))}
             </nav>
-            <Campana perfil={perfil} onLeidas={(t) => setPerfil({ ...perfil, notificaciones_leidas_at: t })} />
+            <Campana perfil={perfil} onLeidas={(t) => setPerfil({ ...perfil, notificaciones_leidas_at: t })}
+              onBorradas={(t) => setPerfil({ ...perfil, notificaciones_leidas_at: t, notificaciones_borradas_at: t })} />
             <div className="usuario-menu">
               <button type="button" className="usuario-boton" aria-haspopup="menu" aria-expanded={menuUsuario} onClick={() => setMenuUsuario(!menuUsuario)}>
                 <span className="usuario-textos"><span className="usuario-nombre">{perfil.nombre}</span><span className="usuario-rol">{perfil.roles?.nombre ?? perfil.rol}</span></span>
@@ -202,7 +203,7 @@ export default function App() {
                 <div className="usuario-desplegable" role="menu" onMouseLeave={() => setMenuUsuario(false)}>
                   <button type="button" role="menuitem" onClick={() => { setMenuUsuario(false); setDialogo('perfil'); }}>Mi perfil</button>
                   <button type="button" role="menuitem" onClick={() => { setMenuUsuario(false); setDialogo('ayuda'); }}>Ayuda</button>
-                  <button type="button" role="menuitem" className="peligro" onClick={salir}>Salir</button>
+                  <button type="button" role="menuitem" className="peligro" onClick={salir}>Cerrar sesión</button>
                 </div>
               )}
             </div>
@@ -225,7 +226,7 @@ export default function App() {
             <div className="cajon-pie">
               <button type="button" className="cajon-item secundario" onClick={() => { setMenu(false); setDialogo('perfil'); }}>Mi perfil</button>
               <button type="button" className="cajon-item secundario" onClick={() => { setMenu(false); setDialogo('ayuda'); }}>Ayuda</button>
-              <button type="button" className="cajon-item peligro" onClick={salir}>Salir</button>
+              <button type="button" className="cajon-item peligro" onClick={salir}>Cerrar sesión</button>
             </div>
           </nav>
         </div>
@@ -362,7 +363,7 @@ function MiPerfil({ abierto, perfil, onCerrar, onCambio, onTema, salir }) {
       <p className="hint">Tu nombre, correo y celular los cambia un administrador en Configuración → Usuarios.</p>
       <Mensaje>{error}</Mensaje>
       <div className="dialog-actions mi-perfil-pie">
-        <button type="button" className="btn btn-secondary btn-compact" onClick={salir}>Salir</button>
+        <button type="button" className="btn btn-secondary btn-compact" onClick={salir}>Cerrar sesión</button>
       </div>
     </Dialogo>
   );

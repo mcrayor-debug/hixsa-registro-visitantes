@@ -12,6 +12,8 @@ import Bitacora from './config/Bitacora.jsx';
 import Calendario from './config/Calendario.jsx';
 import Respaldos from './config/Respaldos.jsx';
 
+// Ícono de cada apartado (v4.3.4)
+const ICONOS_APARTADO = { usuarios: 'users', roles: 'shield', empresas: 'building-2', anfitriones: 'id-card', visitantes: 'user-check', datos: 'database-zap', correos: 'mail', calendario: 'calendar', respaldos: 'database', bitacora: 'history' };
 const APARTADOS = [
   ['usuarios', 'Usuarios', 'config_usuarios'],
   ['roles', 'Roles', 'config_roles'],
@@ -38,7 +40,7 @@ export default function Configuracion({ perfil, config, empresas, recargar }) {
       </div>
       <div className="config-nav filtros-rapidos" role="tablist" aria-label="Apartados de configuración">
         {visibles.map(([id, texto]) => (
-          <button key={id} type="button" role="tab" className="chip-btn" aria-pressed={apartado === id} aria-selected={apartado === id}
+          <button key={id} type="button" role="tab" className="chip-btn" data-icono={ICONOS_APARTADO[id]} aria-pressed={apartado === id} aria-selected={apartado === id}
             onClick={() => setApartado(id)}>{texto}</button>
         ))}
       </div>
