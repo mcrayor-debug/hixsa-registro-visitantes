@@ -11,20 +11,14 @@ export const REDES = [
   ['Instagram', 'https://www.instagram.com/hixsamx/', 'M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3zm4 3.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM17.3 5.8a1 1 0 1 1 0 2 1 1 0 0 1 0-2z'],
   ['LinkedIn', 'https://mx.linkedin.com/company/hixsa/', 'M4.5 3.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3 9h3v12H3zm6 0h2.9v1.7c.4-.8 1.5-1.9 3.4-1.9 3.6 0 4.2 2.4 4.2 5.4V21h-3v-6c0-1.4 0-3.2-2-3.2s-2.4 1.5-2.4 3.1V21H9z'],
 ];
-export const LEYENDA = 'Premier Reseller de M-Files en México y América Latina. Distribuidor Autorizado de AT&T en México. Distribuidor de Navixy, JumpCloud, Tether, Qualys y Tenable en México.';
 
 export default function PiePagina({ empresas = [], auditoria = false }) {
-  // Ícono de HIXSA primero; INSITECH con su ícono (el árbol) en lugar del logo con nombre. En auditoría, solo HIXSA.
+  // Íconos de las empresas en blanco, al centro de la franja azul (v4.3.3). HIXSA primero; INSITECH con su árbol. En auditoría, solo HIXSA.
   const grupo = [{ id: 'hixsa', nombre: 'HIXSA', logo_url: '/img/favicon.svg' },
     ...(auditoria ? [] : empresas.filter((e) => e.activa !== false && !e.es_principal)
       .map((e) => (/^insitech$/i.test(e.nombre.trim()) ? { ...e, logo_url: '/img/pie/insitech.png' } : e)))];
   return (
     <footer className="pie-hixsa">
-      {grupo.length > 0 && (
-        <div className="pie-grupo" aria-label="Empresas del grupo">
-          {grupo.map((e) => (e.logo_url ? <img key={e.id} src={e.logo_url} alt={e.nombre} loading="lazy" /> : <span key={e.id}>{e.nombre}</span>))}
-        </div>
-      )}
       <div className="pie-oscuro">
         <a className="pie-logo" href="https://www.hixsa.com" target="_blank" rel="noopener noreferrer" aria-label="HIXSA · www.hixsa.com">
           <img src="/img/logo-hixsa-blanco.png" alt="HIXSA" /><span>Think IT · Share IT · Believe IT</span>
@@ -39,7 +33,9 @@ export default function PiePagina({ empresas = [], auditoria = false }) {
             </a>
           ))}
         </div>
-        <p className="pie-leyenda">{LEYENDA}</p>
+        <div className="pie-empresas" aria-label="Empresas del grupo">
+          {grupo.map((e) => (e.logo_url ? <img key={e.id} src={e.logo_url} alt={e.nombre} title={e.nombre} loading="lazy" /> : <span key={e.id}>{e.nombre}</span>))}
+        </div>
       </div>
       <div className="pie-legal">
         <span>Torre Mitikah, piso 17, CDMX · <a href="https://www.hixsa.com/sobre-nosotros/aviso-de-privacidad/" target="_blank" rel="noopener noreferrer">Aviso de privacidad</a></span>

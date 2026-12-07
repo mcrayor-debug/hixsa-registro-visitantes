@@ -20,17 +20,20 @@ import CampoContrasena from './components/CampoContrasena.jsx';
 import { ActivarMfa, NuevaContrasena, VerificarMfa } from './components/acceso/Acceso.jsx';
 import { fijarMarcaAgua, registrarVerificador } from './lib/seguridad.js';
 import { aplicarTema } from './lib/tema.js';
+import { observarIconos } from '../../public/iconos.js';
 import { evaluarContrasena } from './lib/contrasenas.js';
 import { invocar } from './lib/supabase.js';
 import { quitarFotoUsuario, subirFotoUsuario } from './lib/usuarios.js';
 
 const PESTANAS = [
-  { id: 'recepcion', texto: 'Recepción', permitido: (p) => puede(p, 'recepcion') },
-  { id: 'tablero', texto: 'Dashboard', permitido: (p) => puede(p, 'tablero') },
-  { id: 'consultas', texto: 'Consultas', permitido: (p) => puede(p, 'consultas') },
-  { id: 'reportes', texto: 'Reportes', permitido: (p) => puede(p, 'reportes') },
-  { id: 'configuracion', texto: 'Configuración', permitido: puedeConfigurar },
+  { id: 'recepcion', texto: 'Recepción', icono: 'door-open', permitido: (p) => puede(p, 'recepcion') },
+  { id: 'tablero', texto: 'Dashboard', icono: 'layout-dashboard', permitido: (p) => puede(p, 'tablero') },
+  { id: 'consultas', texto: 'Consultas', icono: 'search', permitido: (p) => puede(p, 'consultas') },
+  { id: 'reportes', texto: 'Reportes', icono: 'file-chart-column', permitido: (p) => puede(p, 'reportes') },
+  { id: 'configuracion', texto: 'Configuración', icono: 'settings', permitido: puedeConfigurar },
 ];
+// Celular: estas secciones van en la barra inferior fija (si el rol las tiene); el resto, en el menú
+const EN_BARRA = ['recepcion', 'tablero', 'consultas'];
 const LOGO_BLANCO = '/img/logo-hixsa-blanco.png';
 
 export default function App() {
@@ -65,6 +68,8 @@ export default function App() {
   }, []);
 
   const pestanas = PESTANAS.filter((t) => perfil && t.permitido(perfil));
+  const enBarra = pestanas.filter((t) => EN_BARRA.includes(t.id));
+  const enMenu = pestanas.filter((t) => !EN_BARRA.includes(t.id));
 
   /** Configuración general y empresas visibles (en modo auditoría, solo la principal). */
   const recargarContexto = useCallback(async () => {
@@ -158,6 +163,9 @@ export default function App() {
     return () => obs.disconnect();
   }, []);
   useEffect(() => { document.body.classList.toggle('menu-abierto', menu); }, [menu]);
+  useEffect(() => { document.body.classList.toggle('con-barra-inferior', Boolean(perfil && enBarra.length)); }, [perfil, enBarra.length]);
+  // Íconos en botones y menús (se asignan por el texto de cada botón)
+  useEffect(() => { observarIconos(); }, []);
 
   return (
     <>
@@ -180,7 +188,7 @@ export default function App() {
           <>
             <nav className="tabs" role="tablist" aria-label="Secciones">
               {pestanas.map((t) => (
-                <button key={t.id} className="tab" role="tab" aria-selected={tab === t.id} aria-controls={`vista-${t.id}`}
+                <button key={t.id} className="tab" data-icono={t.icono} role="tab" aria-selected={tab === t.id} aria-controls={`vista-${t.id}`}
                   onClick={() => setTab(t.id)}>{t.texto}</button>
               ))}
             </nav>
@@ -193,7 +201,6 @@ export default function App() {
               {menuUsuario && (
                 <div className="usuario-desplegable" role="menu" onMouseLeave={() => setMenuUsuario(false)}>
                   <button type="button" role="menuitem" onClick={() => { setMenuUsuario(false); setDialogo('perfil'); }}>Mi perfil</button>
-                  <button type="button" role="menuitem" onClick={() => { setMenuUsuario(false); setDialogo('password'); }}>Cambiar contraseña</button>
                   <button type="button" role="menuitem" onClick={() => { setMenuUsuario(false); setDialogo('ayuda'); }}>Ayuda</button>
                   <button type="button" role="menuitem" className="peligro" onClick={salir}>Salir</button>
                 </div>
@@ -212,12 +219,11 @@ export default function App() {
               <span><strong>{perfil.nombre}</strong><br /><span className="muted small">{perfil.roles?.nombre ?? perfil.rol}</span></span>
               <button type="button" className="cajon-cerrar" aria-label="Cerrar menú" onClick={() => setMenu(false)}>×</button>
             </div>
-            {pestanas.map((t) => (
-              <button key={t.id} type="button" className="cajon-item" aria-current={tab === t.id ? 'page' : undefined} onClick={() => irA(t.id)}>{t.texto}</button>
+            {enMenu.map((t) => (
+              <button key={t.id} type="button" className="cajon-item" data-icono={t.icono} aria-current={tab === t.id ? 'page' : undefined} onClick={() => irA(t.id)}>{t.texto}</button>
             ))}
             <div className="cajon-pie">
               <button type="button" className="cajon-item secundario" onClick={() => { setMenu(false); setDialogo('perfil'); }}>Mi perfil</button>
-              <button type="button" className="cajon-item secundario" onClick={() => { setMenu(false); setDialogo('password'); }}>Cambiar contraseña</button>
               <button type="button" className="cajon-item secundario" onClick={() => { setMenu(false); setDialogo('ayuda'); }}>Ayuda</button>
               <button type="button" className="cajon-item peligro" onClick={salir}>Salir</button>
             </div>
@@ -250,47 +256,73 @@ export default function App() {
                 </Proteccion>
               )}
       </main>
+      {perfil && enBarra.length > 0 && !acceso?.startsWith?.('mfa') && (
+        <nav className="barra-inferior" aria-label="Secciones principales">
+          {enBarra.map((t) => (
+            <button key={t.id} type="button" data-icono={t.icono} aria-current={tab === t.id ? 'page' : undefined} onClick={() => irA(t.id)}>{t.texto}</button>
+          ))}
+        </nav>
+      )}
       <PiePagina empresas={empresas} auditoria={Boolean(config?.modo_auditoria)} />
       <Ayuda abierto={dialogo === 'ayuda'} onCerrar={() => setDialogo(null)} />
       {perfil && reporteId && <VerReporte id={reporteId} onCerrar={() => { setReporteId(null); history.replaceState(null, '', `${location.pathname}#${tab}`); }} />}
       {perfil && <VerificarIdentidad solicitud={verif} perfil={perfil} onResultado={(ok) => { verif?.resolve(ok); setVerif(null); }} />}
-      {perfil && <CambiarPassword abierto={dialogo === 'password'} perfil={perfil} onCerrar={() => setDialogo(null)} />}
       {perfil && <MiPerfil abierto={dialogo === 'perfil'} perfil={perfil} onCerrar={() => setDialogo(null)}
-        onCambio={(foto_path) => setPerfil({ ...perfil, foto_path })} onTema={(tema) => setPerfil({ ...perfil, tema })} abrirPassword={() => setDialogo('password')} salir={salir} />}
+        onCambio={(foto_path) => setPerfil({ ...perfil, foto_path })} onTema={(tema) => setPerfil({ ...perfil, tema })} salir={salir} />}
     </>
   );
 }
 
-function CambiarPassword({ abierto, perfil, onCerrar }) {
+/** Mi perfil → contraseña: sección desplegable dentro de la misma ventana (v4.3.3).
+ *  Antes abría otra ventana encima y, al cerrarse Mi perfil, se cerraba también la de contraseña. */
+function SeccionContrasena({ perfil }) {
+  const [abierta, setAbierta] = useState(false);
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
   const toast = useToast();
-  useEffect(() => { if (abierto) { setA(''); setB(''); setError(''); } }, [abierto]);
+  function cerrar() { setAbierta(false); setA(''); setB(''); setError(''); }
   async function guardar(e) {
     e.preventDefault();
     if (!evaluarContrasena(a, perfil ?? {}).valida) return setError('La contraseña aún no cumple todas las reglas.');
     if (a !== b) return setError('Las contraseñas no coinciden.');
+    setOcupado(true); setError('');
     const { error: err } = await supabase.auth.updateUser({ password: a });
-    if (err) return setError('No se pudo cambiar la contraseña. Intenta con otra.');
-    onCerrar();
+    setOcupado(false);
+    if (err) {
+      const texto = String(err.message ?? '');
+      if (/reauthenticat|recent/i.test(texto)) return setError('Por seguridad, cierra sesión, vuelve a entrar y cambia tu contraseña enseguida.');
+      if (/same|different/i.test(texto)) return setError('La nueva contraseña debe ser distinta de la actual.');
+      return setError('No se pudo cambiar la contraseña. Intenta con otra.');
+    }
+    cerrar();
     toast('Contraseña actualizada.');
   }
   return (
-    <Dialogo abierto={abierto} onCerrar={onCerrar} titulo="Cambiar contraseña">
-      <form onSubmit={guardar} noValidate>
-        <CampoContrasena id="p-nueva" valor={a} onCambio={setA} datos={perfil ?? {}} />
-        <div className="field"><label htmlFor="p-conf">Confirma la contraseña</label>
-          <input id="p-conf" type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /></div>
-        <Mensaje>{error}</Mensaje>
-        <div className="dialog-actions"><button className="btn btn-compact" type="submit">Guardar contraseña</button></div>
-      </form>
-    </Dialogo>
+    <div className="contrasena-perfil">
+      <button type="button" className="contrasena-cabeza" data-icono="key-round" aria-expanded={abierta} onClick={() => (abierta ? cerrar() : setAbierta(true))}>
+        <span><strong>Contraseña</strong><br /><span className="small muted">Cámbiala cuando quieras; se pide la nueva dos veces.</span></span>
+        <span className="contrasena-flecha" aria-hidden="true">{abierta ? '▴' : '▾'}</span>
+      </button>
+      {abierta && (
+        <form onSubmit={guardar} noValidate className="contrasena-form">
+          <CampoContrasena id="p-nueva" valor={a} onCambio={setA} datos={perfil ?? {}} />
+          <div className="field"><label htmlFor="p-conf">Confirma la contraseña</label>
+            <input id="p-conf" type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /></div>
+          <Mensaje>{error}</Mensaje>
+          <div className="dialog-actions">
+            <button className="btn btn-secondary btn-compact" type="button" onClick={cerrar}>Cancelar</button>
+            <button className="btn btn-compact" type="submit" disabled={ocupado} aria-busy={ocupado}>{ocupado ? 'Guardando…' : 'Guardar contraseña'}</button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 
 /** Mi perfil: cada usuario cambia su propia foto. */
-function MiPerfil({ abierto, perfil, onCerrar, onCambio, onTema, abrirPassword, salir }) {
+function MiPerfil({ abierto, perfil, onCerrar, onCambio, onTema, salir }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const toast = useToast();
@@ -326,10 +358,10 @@ function MiPerfil({ abierto, perfil, onCerrar, onCambio, onTema, abrirPassword, 
       </div>
       <SeccionTema perfil={perfil} onCambio={onTema} />
       <SeccionMfa perfil={perfil} />
+      <SeccionContrasena perfil={perfil} />
       <p className="hint">Tu nombre, correo y celular los cambia un administrador en Configuración → Usuarios.</p>
       <Mensaje>{error}</Mensaje>
       <div className="dialog-actions mi-perfil-pie">
-        <button type="button" className="btn btn-secondary btn-compact" onClick={abrirPassword}>Cambiar contraseña</button>
         <button type="button" className="btn btn-secondary btn-compact" onClick={salir}>Salir</button>
       </div>
     </Dialogo>
@@ -373,10 +405,10 @@ function SeccionTema({ perfil, onCambio }) {
   }
   return (
     <div className="tema-perfil">
-      <p><strong>Apariencia</strong><br /><span className="small muted">Automático sigue la configuración de tu equipo. Se guarda en tu usuario.</span></p>
+      <p><strong>Apariencia</strong><br /><span className="small muted">Automático sigue la configuración de tu equipo (en oscuro usa Grafito). Se guarda en tu usuario.</span></p>
       <div className="segmentado" role="radiogroup" aria-label="Apariencia del panel">
-        {[['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático']].map(([k, t]) => (
-          <button key={k} type="button" role="radio" aria-checked={actual === k} onClick={() => elegir(k)}>{t}</button>
+        {[['claro', 'Claro', 'sun'], ['oscuro', 'Oscuro', 'moon'], ['azul', 'Azul noche', 'moon-star'], ['auto', 'Automático', 'sun-moon']].map(([k, t, ico]) => (
+          <button key={k} type="button" role="radio" data-icono={ico} aria-checked={actual === k} onClick={() => elegir(k)}>{t}</button>
         ))}
       </div>
     </div>

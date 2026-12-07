@@ -1,14 +1,15 @@
-// Tema del panel: claro, oscuro (negro, botones neutros) o automático (sigue al equipo).
+// Tema del panel: claro, oscuro (grafito), azul noche o automático (sigue al equipo; en oscuro usa grafito).
 // Las páginas públicas no usan este módulo: siempre se ven en claro.
 const CLAVE = 'hixsa-tema';
 let preferido = 'claro';
 const medio = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-function resolver(t) { return t === 'auto' ? (medio?.matches ? 'oscuro' : 'claro') : t === 'oscuro' ? 'oscuro' : 'claro'; }
+const TEMAS = ['claro', 'oscuro', 'azul', 'auto'];
+function resolver(t) { return t === 'auto' ? (medio?.matches ? 'oscuro' : 'claro') : ['oscuro', 'azul'].includes(t) ? t : 'claro'; }
 
 /** Aplica el tema a la página y lo recuerda en este navegador (para la pantalla de inicio de sesión). */
 export function aplicarTema(t) {
-  preferido = ['claro', 'oscuro', 'auto'].includes(t) ? t : 'claro';
+  preferido = TEMAS.includes(t) ? t : 'claro';
   document.documentElement.dataset.tema = resolver(preferido);
   try { localStorage.setItem(CLAVE, preferido); } catch { /* sin almacenamiento */ }
 }

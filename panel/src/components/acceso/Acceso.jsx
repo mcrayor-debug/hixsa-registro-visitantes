@@ -47,7 +47,7 @@ export function VerificarMfa({ onListo, onSalir }) {
         <div className="field"><label htmlFor="mfa-codigo">Código</label>
           <input id="mfa-codigo" className="codigo-mfa" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} autoFocus /></div>
         <Mensaje>{error}</Mensaje>
-        <button className="btn" type="submit" disabled={ocupado}>{ocupado ? 'Verificando…' : 'Verificar'}</button>
+        <button className="btn" type="submit" disabled={ocupado}>{ocupado ? 'Verificando…' : 'Verificar con Google Authenticator'}</button>
       </form>
     </Tarjeta>
   );
@@ -92,7 +92,7 @@ export function ActivarMfa({ obligatorio = false, onListo, onSalir, onCancelar }
         <Mensaje>{error}</Mensaje>
         <div className="dialog-actions">
           {onCancelar && <button type="button" className="btn btn-secondary btn-compact" onClick={onCancelar}>Cancelar</button>}
-          <button className="btn btn-compact" type="submit" disabled={ocupado || !alta}>{ocupado ? 'Activando…' : 'Activar verificación'}</button>
+          <button className="btn btn-compact" type="submit" disabled={ocupado || !alta}>{ocupado ? 'Activando…' : 'Activar con Google Authenticator'}</button>
         </div>
       </form>
     </>

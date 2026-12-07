@@ -1,5 +1,20 @@
 # Historial de versiones
 
+## 4.3.3 (diciembre 2026)
+
+### Nuevo
+- **Íconos** en pestañas, botones, menú de usuario, menú hamburguesa y selector de apariencia (panel y páginas públicas). Se asignan por el texto del botón (`public/iconos.js`); los dibujos (Lucide, licencia ISC) están en `public/iconos.css`, generado con `scripts/generar-iconos.py`.
+- **Barra inferior fija en celular** con *Recepción*, *Dashboard* y *Consultas* (según el rol). El menú hamburguesa conserva el resto.
+- **Tema Azul noche** y **Oscuro grafito** (reemplaza al negro): *Claro / Oscuro / Azul noche / Automático*. Automático usa grafito.
+- Botones de verificación: *Verificar con Google Authenticator* y *Activar con Google Authenticator*.
+
+### Correcciones
+- *Cambiar contraseña* no funcionaba desde *Mi perfil* (al cerrarse Mi perfil se cerraba también la ventana de contraseña). Ahora es una sección desplegable dentro de *Mi perfil* y se quitó de los menús.
+
+### Cambios
+- Pie de página: sin la fila clara de empresas ni la leyenda de distribuidores; los íconos de las empresas van en blanco al centro de la franja azul (en auditoría, solo HIXSA).
+- Migración `20261208_v4_3_3.sql` (tema `azul`).
+
 ## 4.3.2 (diciembre 2026)
 
 ### Nuevo

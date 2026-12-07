@@ -1,5 +1,6 @@
 // Página que abre el anfitrión desde el correo para aprobar o rechazar una visita.
 // Pide confirmar con un botón (los antivirus de correo que abren enlaces no aprueban nada).
+import { observarIconos } from './iconos.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 
 const TZ = 'America/Mexico_City';
@@ -67,3 +68,4 @@ async function iniciar() {
   );
 }
 iniciar();
+observarIconos();

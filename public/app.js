@@ -2,6 +2,7 @@
 // HIXSA - Registro de visitantes (formulario público)
 // Valida, envía a la Edge Function `registrar-visita` y muestra el pase QR.
 // =====================================================================
+import { observarIconos } from './iconos.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 
 const TZ = 'America/Mexico_City';
@@ -148,7 +149,7 @@ async function cargarPublico() {
         .map((e) => (/^insitech$/i.test(e.nombre.trim()) ? { ...e, logo_url: '/img/pie/insitech.png' } : e)))];
     pie.replaceChildren(...grupo.map((e) => {
       const n = document.createElement(e.logo_url ? 'img' : 'span');
-      if (e.logo_url) { n.src = e.logo_url; n.alt = e.nombre; n.loading = 'lazy'; } else n.textContent = e.nombre;
+      if (e.logo_url) { n.src = e.logo_url; n.alt = e.nombre; n.title = e.nombre; n.loading = 'lazy'; } else n.textContent = e.nombre;
       return n;
     }));
     pie.hidden = !grupo.length;
@@ -737,3 +738,4 @@ form.addEventListener('submit', async (e) => {
 
 horarioPorDefecto();
 cargarPublico();
+observarIconos();

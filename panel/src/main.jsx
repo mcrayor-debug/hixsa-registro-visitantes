@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../public/styles.css';
+import '../../public/iconos.css';
 import './panel.css';
 import './tema-oscuro.css';
 import './lib/tema.js';

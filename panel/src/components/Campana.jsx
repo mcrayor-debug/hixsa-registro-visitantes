@@ -47,7 +47,7 @@ export default function Campana({ perfil, onLeidas }) {
           <div className="campana-cabecera">
             <strong>Notificaciones</strong>
             <span className="campana-acciones">
-              {nuevas > 0 && <button type="button" className="btn btn-compact campana-leidas" onClick={marcar}>✓ Marcar como leídas</button>}
+              {nuevas > 0 && <button type="button" className="btn btn-compact campana-leidas" onClick={marcar}>Marcar como leídas</button>}
               <button type="button" className="campana-cerrar" aria-label="Cerrar notificaciones" onClick={() => setAbierta(false)}>×</button>
             </span>
           </div>

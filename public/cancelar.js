@@ -1,4 +1,5 @@
 // Página que abre el visitante o el anfitrión desde su correo para cancelar una visita (enlace de un solo uso).
+import { observarIconos } from './iconos.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 
 const TZ = 'America/Mexico_City';
@@ -63,3 +64,4 @@ async function iniciar() {
   );
 }
 iniciar();
+observarIconos();
