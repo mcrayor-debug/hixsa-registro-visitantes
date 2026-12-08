@@ -34,6 +34,9 @@ export default function PiePagina({ empresas = [], auditoria = false }) {
             </a>
           ))}
         </div>
+      </div>
+      <div className="pie-legal">
+        <span>Torre Mitikah, piso 17, CDMX · <a href="https://www.hixsa.com/sobre-nosotros/aviso-de-privacidad/" target="_blank" rel="noopener noreferrer">Aviso de privacidad</a></span>
         {grupo.length > 0 && (
           <div className="pie-empresas" aria-label="Empresas del grupo">
             {grupo.map((e) => (e.logo_url && !conFondo[e.id]
@@ -44,9 +47,6 @@ export default function PiePagina({ empresas = [], auditoria = false }) {
               : <span key={e.id}>{e.nombre}</span>))}
           </div>
         )}
-      </div>
-      <div className="pie-legal">
-        <span>Torre Mitikah, piso 17, CDMX · <a href="https://www.hixsa.com/sobre-nosotros/aviso-de-privacidad/" target="_blank" rel="noopener noreferrer">Aviso de privacidad</a></span>
         <span>© {new Date().getFullYear()} HIXSA · Registro de visitas v{__VERSION__}</span>
       </div>
       <div className="pie-franja" aria-hidden="true"><span /><span /><span /><span /></div>

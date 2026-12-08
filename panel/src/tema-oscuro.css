@@ -69,6 +69,7 @@ html[data-tema="oscuro"] .lista-incidencias li.inc-aviso { background: #37301B; 
 html[data-tema="oscuro"] .lista-incidencias li.inc-aviso .inc-tipo { color: #F4D37B; }
 html[data-tema="oscuro"] .bit-pestana[aria-selected="true"] { color: #111113; }
 html[data-tema="oscuro"] .segmentado button[aria-checked="true"] { color: #111113; }
+html[data-tema="oscuro"] .config-item[aria-current="page"] { color: #111113; }
 
 /* ---------- Variables y piezas generales ---------- */
 html[data-tema="oscuro"] { color-scheme: dark; --hx-navy: #ECECEE; --hx-navy-deep: #FFFFFF; --hx-cyan-soft: #26262A; --hx-ink: #ECECEE; --hx-muted: #A1A1AA; --hx-line: #2C2C30; --hx-surface: #111113; --hx-white: #1B1B1F; --hx-error: #FF8A80; --hx-success: #5FD08D; --ring: 0 0 0 3px rgba(255, 255, 255, 0.35); }
@@ -174,6 +175,7 @@ html[data-tema="azul"] .lista-incidencias li.inc-aviso { background: #453C21; }
 html[data-tema="azul"] .lista-incidencias li.inc-aviso .inc-tipo { color: #F4D37B; }
 html[data-tema="azul"] .bit-pestana[aria-selected="true"] { color: #0F1A2B; }
 html[data-tema="azul"] .segmentado button[aria-checked="true"] { color: #0F1A2B; }
+html[data-tema="azul"] .config-item[aria-current="page"] { color: #0F1A2B; }
 
 /* ---------- Variables y piezas generales ---------- */
 html[data-tema="azul"] { color-scheme: dark; --hx-navy: #8FB6FF; --hx-navy-deep: #B5CEFF; --hx-cyan-soft: #1E2C42; --hx-ink: #E6EDF7; --hx-muted: #94A3B8; --hx-line: #24344D; --hx-surface: #0F1A2B; --hx-white: #16233A; --hx-error: #FF8A80; --hx-success: #5FD08D; --ring: 0 0 0 3px rgba(143, 182, 255, 0.45); }

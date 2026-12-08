@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { puede } from '../lib/permisos.js';
 import Proteccion from './Proteccion.jsx';
 import Usuarios from './config/Usuarios.jsx';
@@ -30,20 +30,30 @@ const APARTADOS = [
 export default function Configuracion({ perfil, config, empresas, recargar }) {
   const visibles = APARTADOS.filter(([, , permiso]) => puede(perfil, permiso));
   const [apartado, setApartado] = useState(visibles[0]?.[0]);
+  const [menu, setMenu] = useState(false);
+  const actual = visibles.find(([id]) => id === apartado);
+  useEffect(() => {
+    if (!menu) return undefined;
+    const tecla = (e) => { if (e.key === 'Escape') setMenu(false); };
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  }, [menu]);
+  function elegir(id) { setApartado(id); setMenu(false); }
+  // v4.3.5: apartados a la izquierda. Escritorio: menú lateral; tableta: solo íconos; celular: botón que abre el menú
   return (
     <div className="config">
-      <div className="field config-select">
-        <label htmlFor="config-apartado">Apartado</label>
-        <select id="config-apartado" value={apartado} onChange={(e) => setApartado(e.target.value)}>
-          {visibles.map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}
-        </select>
-      </div>
-      <div className="config-nav filtros-rapidos" role="tablist" aria-label="Apartados de configuración">
+      <button type="button" className="config-menu-boton" data-icono={actual ? ICONOS_APARTADO[actual[0]] : 'settings'} aria-expanded={menu} aria-controls="config-nav" onClick={() => setMenu(true)}>
+        {actual?.[1] ?? 'Apartados'} <span aria-hidden="true">▾</span>
+      </button>
+      {menu && <div className="config-nav-fondo" aria-hidden="true" onClick={() => setMenu(false)} />}
+      <nav id="config-nav" className={`config-nav${menu ? ' abierto' : ''}`} aria-label="Apartados de configuración">
+        <div className="config-nav-cabeza"><strong>Apartados</strong><button type="button" aria-label="Cerrar apartados" onClick={() => setMenu(false)}>×</button></div>
         {visibles.map(([id, texto]) => (
-          <button key={id} type="button" role="tab" className="chip-btn" data-icono={ICONOS_APARTADO[id]} aria-pressed={apartado === id} aria-selected={apartado === id}
-            onClick={() => setApartado(id)}>{texto}</button>
+          <button key={id} type="button" className="config-item" data-icono={ICONOS_APARTADO[id]} title={texto} aria-current={apartado === id ? 'page' : undefined}
+            onClick={() => elegir(id)}><span className="config-item-texto">{texto}</span></button>
         ))}
-      </div>
+      </nav>
+      <div className="config-contenido">
       <Proteccion key={apartado} nombre={`configuracion/${apartado}`}>
       {apartado === 'usuarios' && <Usuarios perfil={perfil} />}
       {apartado === 'roles' && <Roles />}
@@ -56,6 +66,7 @@ export default function Configuracion({ perfil, config, empresas, recargar }) {
       {apartado === 'respaldos' && <Respaldos />}
       {apartado === 'bitacora' && <Bitacora />}
       </Proteccion>
+      </div>
     </div>
   );
 }

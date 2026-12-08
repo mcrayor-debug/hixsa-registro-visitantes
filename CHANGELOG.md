@@ -1,5 +1,14 @@
 # Historial de versiones
 
+## 4.3.5 (diciembre 2026)
+
+### Cambios
+- **Configuración:** los apartados pasan a la izquierda. Escritorio: menú lateral con ícono y nombre; tableta (861–1099 px): solo íconos (el nombre aparece al pasar el cursor); celular: botón que abre los apartados desde la izquierda.
+- **Pie de página:** los íconos de empresas se integran al renglón final, entre la dirección y el copyright (en celular, encima de la dirección).
+- **AT&T** en blanco («AT&T Distribuidor Autorizado») en lugar del logo a color.
+- **Ayuda:** se quitó la lista de novedades; se conserva la versión.
+- Pantallas medianas: la barra superior ya no se parte en dos renglones.
+
 ## 4.3.4 (diciembre 2026)
 
 ### Nuevo
