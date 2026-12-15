@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase.js';
 import { fmtFechaHora, fmtHora } from '../../lib/formato.js';
+import { crearXlsx, descargarBlob } from '../../lib/xlsx.js';
+import { textoMarcaAgua, verificarExportacion } from '../../lib/seguridad.js';
+import { Mensaje } from '../ui.jsx';
 
 const TABLAS = { reportes_enviados: 'Reporte enviado', roles: 'Rol', empresas: 'Empresa', anfitriones: 'Anfitrión', anfitrion_empresas: 'Empresa de anfitrión', configuracion: 'Configuración', perfiles: 'Usuario', personas: 'Visitante', visitantes: 'Visitas', dias_festivos: 'Día festivo' };
 const ACCIONES = { alta: 'Alta', edicion: 'Edición', baja: 'Baja', reenvio: 'Reenvío de pase', invitacion: 'Nueva invitación', depuracion: 'Depuración', cancelacion: 'Cancelación', respaldo: 'Respaldo', restauracion: 'Restauración', apertura: 'Apertura de reporte', exportacion: 'Exportación', mfa: 'Verificación en dos pasos', contrasena: 'Contraseña', transferencia: 'Transferencia de SUPERADMIN principal' };
@@ -178,7 +181,56 @@ function Incidencias({ f, setF }) {
   );
 }
 
+// ---------- Exportación a Excel (v4.3.6): cada pestaña con sus propios filtros ----------
+const MAX_EXPORTAR = 10000;
+const fechaHora = (iso) => (iso ? new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso)) : '');
+const EXPORTAR = {
+  cambios: {
+    tabla: 'bitacora_cambios', columnas: '*', extra: (q, v) => q.eq('tabla', v),
+    encabezados: ['Fecha y hora', 'Acción', 'Apartado', 'Registro', 'Campos que cambiaron', 'Usuario'],
+    fila: (b) => [fechaHora(b.created_at), ACCIONES[b.accion] ?? b.accion, TABLAS[b.tabla] ?? b.tabla, etiqueta(b), cambios(b), b.usuario_email ?? 'Sistema'],
+  },
+  reportes: {
+    tabla: 'bitacora_reportes', columnas: 'created_at, origen, destinatarios, total_registros, filtros', extra: (q, v) => q.in('origen', v === 'automatico' ? ['programado', 'automatico'] : ['panel']),
+    encabezados: ['Fecha y hora', 'Origen', 'Tipo', 'Alcance', 'Periodo', 'Visitas', 'Destinatarios'],
+    fila: (b) => [fechaHora(b.created_at), ORIGEN[b.origen] ?? b.origen, b.filtros?.tipo ?? '', b.filtros?.alcance === 'todas' ? 'Todas las empresas' : b.filtros?.alcance === 'principal' ? 'Solo empresa principal' : 'Normal',
+      b.filtros?.desde ? `${b.filtros.desde} a ${b.filtros.hasta}` : '', b.total_registros, (b.destinatarios ?? []).join(', ')],
+  },
+  incidencias: {
+    tabla: 'incidencias', columnas: '*', extra: (q, v) => q.eq('tipo', v),
+    encabezados: ['Fecha y hora', 'Severidad', 'Tipo', 'Incidencia', 'Posible causa', 'Correo', 'Dispositivo', 'IP', 'Detalle'],
+    fila: (x) => [fechaHora(x.created_at), SEVERIDAD[x.severidad] ?? x.severidad, TIPOS_INC[x.tipo] ?? x.tipo, x.titulo, x.causa ?? '', x.correo ?? '',
+      x.contexto?.dispositivo ?? '', x.contexto?.ip ?? '', x.detalle ?? ''],
+  },
+};
+async function hojaDe(clave, f) {
+  const d = EXPORTAR[clave];
+  let q = supabase.from(d.tabla).select(d.columnas).gte('created_at', `${f.desde}T00:00:00-06:00`).lte('created_at', `${f.hasta}T23:59:59.999-06:00`)
+    .order('created_at', { ascending: false }).limit(MAX_EXPORTAR);
+  if (f.extra) q = d.extra(q, f.extra);
+  const { data, error } = await q;
+  if (error) throw new Error('No se pudo leer la bitácora.');
+  const nombre = PESTANAS.find(([k]) => k === clave)[1];
+  return { nombre, columnas: d.encabezados, filas: (data ?? []).map(d.fila), periodo: `${f.desde} a ${f.hasta}` };
+}
+
 export default function Bitacora() {
+  const [exportando, setExportando] = useState(false);
+  const [errorExp, setErrorExp] = useState('');
+  async function exportar(claves) {
+    setExportando(true); setErrorExp('');
+    try {
+      const hojas = await Promise.all(claves.map((k) => hojaDe(k, filtros[k])));
+      const registros = hojas.reduce((n, h) => n + h.filas.length, 0);
+      if (!registros) { setErrorExp('No hay registros con esos filtros.'); return; }
+      const descripcion = claves.length > 1 ? 'Bitácora completa' : `Bitácora: ${hojas[0].nombre} ${hojas[0].periodo}`;
+      if (!(await verificarExportacion({ formato: 'Excel', descripcion, registros }))) return;
+      const pie = textoMarcaAgua();
+      const nombre = claves.length > 1 ? `bitacora_completa_${ymd(new Date())}.xlsx` : `bitacora_${claves[0]}_${filtros[claves[0]].desde}_${filtros[claves[0]].hasta}.xlsx`;
+      descargarBlob(crearXlsx(hojas.map((h) => ({ ...h, pie: `${pie} · Periodo ${h.periodo}` }))), nombre);
+    } catch (e) { setErrorExp(e.message); } finally { setExportando(false); }
+  }
+
   const [pestana, setPestana] = useState('cambios');
   // Cada pestaña guarda sus propios filtros (por omisión, el mes actual)
   const [filtros, setFiltros] = useState(() => Object.fromEntries(PESTANAS.map(([k]) => [k, { ...RAPIDOS.mes(), extra: '' }])));
@@ -186,7 +238,15 @@ export default function Bitacora() {
   const setF = (v) => setFiltros({ ...filtros, [pestana]: v });
   return (
     <section className="card bitacora-pestanas" aria-labelledby="bit-titulo">
-      <h2 id="bit-titulo">Bitácora</h2>
+      <div className="bit-cabeza">
+        <h2 id="bit-titulo">Bitácora</h2>
+        <div className="bit-exportar">
+          <button type="button" className="btn btn-secondary btn-compact" data-icono="download" disabled={exportando} onClick={() => exportar([pestana])}>Exportar esta pestaña</button>
+          <button type="button" className="btn btn-compact" data-icono="download" disabled={exportando} aria-busy={exportando} onClick={() => exportar(PESTANAS.map(([k]) => k))}>{exportando ? 'Exportando…' : 'Exportar todo'}</button>
+        </div>
+      </div>
+      <Mensaje>{errorExp}</Mensaje>
+      <p className="muted small">Se exporta a Excel con los filtros de cada pestaña; “Exportar todo” lleva una hoja por bitácora.</p>
       <div className="bit-pestanas" role="tablist" aria-label="Tipo de registro">
         {PESTANAS.map(([k, t]) => (
           <button key={k} type="button" role="tab" aria-selected={pestana === k} className="bit-pestana" data-icono={{ cambios: 'settings-2', reportes: 'send', incidencias: 'triangle-alert' }[k]} onClick={() => setPestana(k)}>{t}</button>

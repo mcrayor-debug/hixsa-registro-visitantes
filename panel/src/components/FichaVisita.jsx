@@ -3,7 +3,9 @@ import QRCode from 'qrcode';
 import { supabase, invocar, CAMPOS_VISITA } from '../lib/supabase.js';
 import { estadoVisita, fmtFechaHora, fmtHora, fmtLarga, huella, MOTIVOS_CANCELACION } from '../lib/formato.js';
 import { Dialogo, Estado, Mensaje, useToast } from './ui.jsx';
+import { isoDesdeLocal, limiteSalida, plazoSalidas, salidaVencida, valorLocal } from '../lib/salidas.js';
 
+const fmtDiaLimite = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 const BLOQUEOS = {
   no_deseado: ['aviso', 'Visitante NO DESEADO'],
   restringido: ['restringido', 'Visitante RESTRINGIDO: solo entra con aprobación de su anfitrión'],
@@ -34,6 +36,9 @@ export default function FichaVisita({ folio, h, onCambio }) {
   const [cancelar, setCancelar] = useState(null);
   const [errorMotivo, setErrorMotivo] = useState('');
   const toast = useToast();
+  const [plazo, setPlazo] = useState(null);
+  const [salidaReal, setSalidaReal] = useState(null); // salida atrasada: hora real elegida
+  useEffect(() => { plazoSalidas().then(setPlazo); }, []);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -56,7 +61,7 @@ export default function FichaVisita({ folio, h, onCambio }) {
     setCargando(false);
   }, [folio, h]);
 
-  useEffect(() => { setFotos({}); setError(''); setRechazo(null); setMotivo(''); setErrorMotivo(''); cargar(); }, [cargar]);
+  useEffect(() => { setFotos({}); setError(''); setRechazo(null); setMotivo(''); setErrorMotivo(''); setSalidaReal(null); cargar(); }, [cargar]);
 
   async function verFoto(clave, ruta) {
     const { data, error: err } = await supabase.storage.from('identificaciones').createSignedUrl(ruta, 300);
@@ -71,6 +76,7 @@ export default function FichaVisita({ folio, h, onCambio }) {
       const r = await invocar('registrar-acceso', { folio, accion: nombre, h: h ?? undefined, ...extra });
       setRechazo(null);
       setMotivo('');
+      setSalidaReal(null);
       if (nombre === 'aprobar') toast('Visita aprobada por Recepción.');
       else if (nombre === 'salida') toast(`Salida registrada a las ${fmtHora.format(new Date(r.salida_real_at))}.`);
       else toast(`${r.autorizada ? 'Entrada autorizada' : 'Llegada registrada'} a las ${fmtHora.format(new Date(r.llegada_at))}.${r.anfitrion_avisado ? ' Se avisó al anfitrión.' : ''}`);
@@ -78,7 +84,8 @@ export default function FichaVisita({ folio, h, onCambio }) {
       onCambio?.();
     } catch (e) {
       if (e.datos?.error === 'ACCESO NO PERMITIDO') setRechazo(e.datos);
-      else setError(e.message);
+      else if (salidaReal && e.datos?.codigo !== 'plazo_vencido') setSalidaReal((s) => s && { ...s, error: e.message });
+      else { setSalidaReal(null); setError(e.message); }
       await cargar();
     } finally {
       setOcupado(false);
@@ -113,6 +120,9 @@ export default function FichaVisita({ folio, h, onCambio }) {
   }
 
   const est = estadoVisita(v);
+  const atrasada = Boolean(v.llegada_at && !v.salida_real_at && new Date(v.salida).getTime() < Date.now());
+  const limite = plazo && v.llegada_at ? limiteSalida(v, plazo.dias, plazo.festivos) : null;
+  const vencida = Boolean(plazo && atrasada && salidaVencida(v, plazo.dias, plazo.festivos));
   const bloqueo = BLOQUEOS[v.personas?.estado_bloqueo];
   const anfConCorreo = Boolean(v.anfitriones?.correo);
   const aprobable = v.estado_aprobacion === 'pendiente' && !anfConCorreo && !['bloqueado', 'restringido'].includes(v.personas?.estado_bloqueo);
@@ -202,6 +212,32 @@ export default function FichaVisita({ folio, h, onCambio }) {
 
       <Mensaje>{error}</Mensaje>
 
+      {v.llegada_at && !v.salida_real_at && vencida && (
+        <div className="alerta-bloqueo alerta-bloqueado" role="status">
+          <strong>Plazo para registrar la salida vencido</strong>
+          <span>Venció el {fmtDiaLimite.format(new Date(`${limite}T12:00:00Z`))}. La visita queda como <b>Sin salida registrada</b> en las estadísticas.</span>
+        </div>
+      )}
+      {salidaReal && (
+        <section className="salida-atrasada" aria-labelledby="sa-titulo">
+          <h3 id="sa-titulo">Registrar salida atrasada</h3>
+          <p className="muted small">Entró el {fmtFechaHora.format(new Date(v.llegada_at))}. Su visita terminaba el {fmtFechaHora.format(new Date(v.salida))}. Puedes registrarla hasta el {fmtDiaLimite.format(new Date(`${limite}T12:00:00Z`))}.</p>
+          <div className="field"><label htmlFor="sa-hora">Hora real de salida</label>
+            <input id="sa-hora" type="datetime-local" value={salidaReal.valor} min={valorLocal(v.llegada_at)} max={valorLocal(new Date())}
+              onChange={(e) => setSalidaReal({ valor: e.target.value, error: '' })} /></div>
+          <Mensaje>{salidaReal.error}</Mensaje>
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-secondary btn-compact" onClick={() => setSalidaReal(null)}>Cancelar</button>
+            <button type="button" className="btn btn-compact" data-icono="door-closed" disabled={ocupado} aria-busy={ocupado} onClick={() => {
+              if (!salidaReal.valor) return setSalidaReal({ ...salidaReal, error: 'Elige la hora real de salida.' });
+              const iso = isoDesdeLocal(salidaReal.valor);
+              if (new Date(iso) < new Date(v.llegada_at) || new Date(iso) > new Date()) return setSalidaReal({ ...salidaReal, error: 'La hora debe estar entre la llegada y este momento.' });
+              accion('salida', { salida_at: iso });
+            }}>{ocupado ? 'Registrando…' : 'Registrar salida'}</button>
+          </div>
+        </section>
+      )}
+
       <div className="ficha-acciones">
         {aprobable && !v.llegada_at && (
           <button className="btn btn-aprobar" type="button" disabled={ocupado} aria-busy={ocupado} onClick={() => accion('aprobar')}>Aprobar visita</button>
@@ -209,8 +245,9 @@ export default function FichaVisita({ folio, h, onCambio }) {
         {!v.llegada_at && v.estado_aprobacion !== 'rechazada' && (
           <button className="btn" type="button" disabled={ocupado} aria-busy={ocupado} onClick={() => accion('llegada')}>{ocupado ? 'Validando…' : 'Registrar entrada'}</button>
         )}
-        {v.llegada_at && !v.salida_real_at && (
-          <button className="btn" type="button" disabled={ocupado} aria-busy={ocupado} onClick={() => accion('salida')}>{ocupado ? 'Registrando…' : 'Registrar salida'}</button>
+        {v.llegada_at && !v.salida_real_at && !vencida && !salidaReal && (
+          <button className="btn" type="button" disabled={ocupado} aria-busy={ocupado} data-icono="door-closed"
+            onClick={() => (atrasada ? setSalidaReal({ valor: valorLocal(v.salida), error: '' }) : accion('salida'))}>{ocupado ? 'Registrando…' : 'Registrar salida'}</button>
         )}
         {v.salida_real_at && <p className="muted">La visita ya concluyó.</p>}
         {!v.salida_real_at && new Date(v.salida).getTime() > Date.now() && v.estado_aprobacion !== 'rechazada' && (!v.origen || v.origen === 'formulario') && (

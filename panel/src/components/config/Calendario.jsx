@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase.js';
 import { mensajeError } from '../../lib/archivos.js';
 import { Mensaje, useToast } from '../ui.jsx';
 import { BotonIcono, Icono } from '../iconos.jsx';
+import SalidasAlertas from './SalidasAlertas.jsx';
 
 const fmt = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 const p2 = (n) => String(n).padStart(2, '0');
@@ -28,7 +29,7 @@ export function descansoObligatorio(anio) {
   return dias.sort();
 }
 
-export default function Calendario() {
+export default function Calendario({ esAdmin = false }) {
   const anioActual = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric' }).format(new Date()));
   const [anio, setAnio] = useState(anioActual);
   const [lista, setLista] = useState([]);
@@ -103,6 +104,7 @@ export default function Calendario() {
         <Mensaje>{horario.error}</Mensaje>
       </section>
     )}
+    <SalidasAlertas esAdmin={esAdmin} />
     <section className="card" aria-labelledby="cal-titulo">
       <div className="card-head">
         <div>

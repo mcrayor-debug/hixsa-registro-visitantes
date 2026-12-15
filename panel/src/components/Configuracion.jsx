@@ -62,7 +62,7 @@ export default function Configuracion({ perfil, config, empresas, recargar }) {
       {apartado === 'visitantes' && <Visitantes empresas={empresas} />}
       {apartado === 'datos' && <Datos perfil={perfil} />}
       {apartado === 'correos' && <Correos recargar={recargar} perfil={perfil} />}
-      {apartado === 'calendario' && <Calendario />}
+      {apartado === 'calendario' && <Calendario esAdmin={['superadmin', 'admin'].includes(perfil?.rol)} />}
       {apartado === 'respaldos' && <Respaldos />}
       {apartado === 'bitacora' && <Bitacora />}
       </Proteccion>

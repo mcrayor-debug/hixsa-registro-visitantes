@@ -74,6 +74,18 @@ export const sinUso = (v, ahora = Date.now()) =>
 /** Llegó, ya pasó su horario y no tiene salida registrada (no aplica a importadas). */
 export const sinSalida = (v, ahora = Date.now()) =>
   Boolean(v.llegada_at) && !v.salida_real_at && !esImportada(v) && new Date(v.salida).getTime() < ahora;
+/** Último día (YYYY-MM-DD) para registrar una salida atrasada: N días hábiles después del último día de la visita. */
+export function limiteSalida(v, dias = 2, festivos = new Set()) {
+  let d = diaCDMX(v.salida);
+  for (let i = 0; i < dias; i++) d = siguienteDiaHabil(d, festivos);
+  return d;
+}
+/** Plazo vencido: ya no se puede registrar la salida; la visita queda como "Sin salida registrada". */
+export const salidaVencida = (v, dias = 2, festivos = new Set(), ahora = Date.now()) => hoyCDMX(ahora) > limiteSalida(v, dias, festivos);
+/** En sitio en este momento: llegó, no ha salido y sigue dentro de su horario (las visitas de varios días cuentan hasta su último día). */
+export const enSitioAhora = (v, ahora = Date.now()) =>
+  Boolean(v.llegada_at) && !v.salida_real_at && !esImportada(v) && !v.cancelada_at &&
+  new Date(v.entrada).getTime() <= ahora + 3600e3 && new Date(v.salida).getTime() >= ahora;
 /** En las oficinas ahora: llegó hoy o sigue dentro de su horario, y no ha salido. */
 export const activoAhora = (v, ahora = Date.now()) =>
   Boolean(v.llegada_at) && !v.salida_real_at && !esImportada(v) &&

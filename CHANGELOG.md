@@ -1,5 +1,23 @@
 # Historial de versiones
 
+## 4.3.6 (diciembre 2026)
+
+### Nuevo
+- **Salidas no registradas:** plazo configurable para registrar una salida atrasada (2 días hábiles por defecto, contados desde el último día de la visita) con su **hora real**. Pasado el plazo el botón se bloquea y la visita queda como **Sin salida registrada** en las estadísticas (también lo valida el servidor).
+- **Alertas por correo** (función nueva `alerta-salidas` + tarea programada): a la hora configurada (18:50) y recordatorio al día hábil siguiente (09:15). Siempre al correo de recepción; opcional a SUPERVISOR y a anfitriones (cada uno, solo sus visitas). WhatsApp queda preparado y apagado hasta conectar WhatsApp Business.
+- **Recepción:** lista *Salidas pendientes* de días anteriores (en plazo).
+- **Bitácora:** exportar a Excel la pestaña actual o todo junto (una hoja por bitácora), con verificación de identidad, marca de agua y registro en la bitácora.
+- **Reportes (mensual) y Dashboard:** botón *Mes anterior* y lista de los últimos 12 meses.
+- **Google Authenticator:** su ícono en el inicio de sesión, en la activación y en la confirmación antes de exportar.
+
+### Correcciones
+- **Dashboard → En sitio ahora:** ya no cuenta las salidas que nunca se registraron; solo quien está dentro de su horario de visita en este momento (las de varios días cuentan hasta su último día), en verde. Las demás aparecen aparte, en rojo, como *Sin salida registrada*.
+- Pantalla del código de verificación: la tarjeta ya no se sale de la pantalla en celular.
+- Dependencias: `dompurify` actualizado a 3.5.1 (aviso de seguridad nuevo); `npm audit` en 0.
+
+### Base de datos
+- Migración `20261216_v4_3_6.sql`: configuración de salidas y alertas, tabla `alertas_salidas` y permiso para que Recepción vea las salidas pendientes de días anteriores.
+
 ## 4.3.5 (diciembre 2026)
 
 ### Cambios

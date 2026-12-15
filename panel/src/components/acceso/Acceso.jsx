@@ -45,9 +45,9 @@ export function VerificarMfa({ onListo, onSalir }) {
       <p className="muted">Abre Google Authenticator y escribe el código de 6 dígitos de «HIXSA Visitas».</p>
       <form onSubmit={verificar} noValidate>
         <div className="field"><label htmlFor="mfa-codigo">Código</label>
-          <input id="mfa-codigo" className="codigo-mfa" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} autoFocus /></div>
+          <div className="campo-ga"><img src="/img/google-authenticator.png" alt="" className="ico-ga" aria-hidden="true" /><input id="mfa-codigo" className="codigo-mfa" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} autoFocus /></div></div>
         <Mensaje>{error}</Mensaje>
-        <button className="btn" type="submit" disabled={ocupado}>{ocupado ? 'Verificando…' : 'Verificar con Google Authenticator'}</button>
+        <button className="btn btn-ga" type="submit" disabled={ocupado}><img src="/img/google-authenticator.png" alt="" className="ico-ga" aria-hidden="true" />{ocupado ? 'Verificando…' : 'Verificar con Google Authenticator'}</button>
       </form>
     </Tarjeta>
   );
@@ -88,11 +88,11 @@ export function ActivarMfa({ obligatorio = false, onListo, onSalir, onCancelar }
       ) : !error && <p className="muted">Preparando el código…</p>}
       <form onSubmit={activar} noValidate>
         <div className="field"><label htmlFor="mfa-alta">Código de 6 dígitos</label>
-          <input id="mfa-alta" className="codigo-mfa" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} /></div>
+          <div className="campo-ga"><img src="/img/google-authenticator.png" alt="" className="ico-ga" aria-hidden="true" /><input id="mfa-alta" className="codigo-mfa" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} /></div></div>
         <Mensaje>{error}</Mensaje>
         <div className="dialog-actions">
           {onCancelar && <button type="button" className="btn btn-secondary btn-compact" onClick={onCancelar}>Cancelar</button>}
-          <button className="btn btn-compact" type="submit" disabled={ocupado || !alta}>{ocupado ? 'Activando…' : 'Activar con Google Authenticator'}</button>
+          <button className="btn btn-compact btn-ga" type="submit" disabled={ocupado || !alta}><img src="/img/google-authenticator.png" alt="" className="ico-ga" aria-hidden="true" />{ocupado ? 'Activando…' : 'Activar con Google Authenticator'}</button>
         </div>
       </form>
     </>

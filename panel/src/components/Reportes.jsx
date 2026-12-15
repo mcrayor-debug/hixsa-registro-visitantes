@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { supabase, consultaVisitas, invocar } from '../lib/supabase.js';
-import { descargarCsv, fmtFechaHora } from '../lib/formato.js';
+import { descargarCsv, fmtFechaHora, mesesRecientes } from '../lib/formato.js';
 import { puedeExportar } from '../lib/permisos.js';
 import * as E from '../../../supabase/functions/_shared/estadisticas.js';
 import EnviarReporte from './EnviarReporte.jsx';
@@ -135,7 +135,15 @@ export default function Reportes({ config, perfil, empresas = [] }) {
         <div className="filtros-grid">
           {tipo === 'semanal'
             ? <div className="field"><label htmlFor="rp-semana">Semana (lunes a viernes) que contiene</label><input id="rp-semana" type="date" value={semana} onChange={(e) => e.target.value && setSemana(e.target.value)} /></div>
-            : <div className="field"><label htmlFor="rp-mes">Mes que contiene</label><input id="rp-mes" type="date" value={fechaMes} onChange={(e) => e.target.value && setFechaMes(e.target.value)} /></div>}
+            : <div className="field"><label htmlFor="rp-mes">Mes</label>
+                <div className="mes-fila">
+                  <button type="button" className="btn btn-secondary btn-compact" data-icono="chevron-left"
+                    onClick={() => setFechaMes((f) => { const [y, m] = f.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10); })}>Mes anterior</button>
+                  <select id="rp-mes" value={fechaMes.slice(0, 7)} onChange={(e) => setFechaMes(`${e.target.value}-01`)}>
+                    {(mesesRecientes(12).some((x) => x.ym === fechaMes.slice(0, 7)) ? mesesRecientes(12) : [{ ym: fechaMes.slice(0, 7), texto: fechaMes.slice(0, 7) }, ...mesesRecientes(12)])
+                      .map((x) => <option key={x.ym} value={x.ym}>{x.texto}</option>)}
+                  </select>
+                </div></div>}
           {config?.modo_auditoria ? <p className="empresa-fija field">Empresa a visitar: <strong>{empresas[0]?.nombre ?? 'HIXSA'}</strong></p> : (
           <div className="field"><label htmlFor="rp-emp">Empresa a visitar</label>
             <select id="rp-emp" value={empresa} onChange={(e) => setEmpresa(e.target.value)}>

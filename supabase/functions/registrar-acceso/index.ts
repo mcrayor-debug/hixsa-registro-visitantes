@@ -4,7 +4,7 @@
 //   llegada   → valida pase, bloqueo, aprobación y horario; si algo falla: ACCESO NO PERMITIDO
 //   autorizar → registra la llegada pese a problemas autorizables (con motivo obligatorio)
 //   aprobar   → Recepción valida una visita sin anfitrión (o con anfitrión sin correo)
-//   salida    → siempre permitida si hubo llegada
+//   salida    → si hubo llegada y no venció el plazo (días hábiles configurables); acepta la hora real (salida_at)
 // Todo rechazo o autorización queda en intentos_acceso.
 // =====================================================================
 import { json, leerJson, prepararPeticion } from "../_shared/http.ts";
@@ -14,6 +14,8 @@ import { enviarCorreo, escapar, logoCorreo, plantilla } from "../_shared/correo.
 import { formatoFecha, formatoHora, huellaPase } from "../_shared/formato.ts";
 import { evaluarLlegada } from "../_shared/horario.ts";
 import { notificar } from "../_shared/notificaciones.ts";
+import { cargarFestivos } from "../_shared/habiles.ts";
+import { hoyCDMX, limiteSalida } from "../_shared/estadisticas.js";
 
 const FOLIO_RE = /^HX-[0-9A-Z-]{6,20}$/;
 const TEXTOS: Record<string, string> = {
@@ -39,7 +41,7 @@ Deno.serve(async (req) => {
   if (!yo) return json({ error: "Inicia sesión para continuar." }, 401);
   if (!tienePermiso(yo, "recepcion")) return json({ error: "Tu rol no tiene acceso a Recepción." }, 403);
 
-  const p = await leerJson<{ folio?: string; accion?: string; h?: string; motivo?: string }>(req);
+  const p = await leerJson<{ folio?: string; accion?: string; h?: string; motivo?: string; salida_at?: string }>(req);
   const folio = String(p?.folio ?? "").trim().toUpperCase();
   const accion = String(p?.accion ?? "");
   if (!FOLIO_RE.test(folio)) return json({ error: "Folio inválido." }, 422);
@@ -82,14 +84,27 @@ Deno.serve(async (req) => {
     }, 409);
   }
 
-  // ---------- salida: siempre permitida ----------
+  // ---------- salida: con llegada y dentro del plazo; la hora real puede ser anterior (salida atrasada) ----------
   if (accion === "salida") {
     if (!visita.llegada_at) return json({ error: "Primero registra la llegada de esta visita." }, 409);
     if (visita.salida_real_at) return json({ error: `La salida ya se registró a las ${formatoHora(visita.salida_real_at)}.` }, 409);
-    const { error } = await db.from("visitantes").update({ salida_real_at: ahora.toISOString(), salida_por: yo.id })
+    const { data: cfgS } = await db.from("configuracion").select("salida_plazo_dias").eq("id", 1).maybeSingle();
+    const limite = limiteSalida(visita, cfgS?.salida_plazo_dias ?? 2, await cargarFestivos(db));
+    if (hoyCDMX(ahora.getTime()) > limite) {
+      return json({ error: `El plazo para registrar la salida venció el ${formatoFecha(`${limite}T12:00:00-06:00`)}. La visita queda como "Sin salida registrada".`, codigo: "plazo_vencido" }, 409);
+    }
+    let salidaAt = ahora;
+    if (p?.salida_at) {
+      const t = new Date(String(p.salida_at));
+      if (Number.isNaN(t.getTime()) || t.getTime() < new Date(visita.llegada_at).getTime() || t.getTime() > ahora.getTime() + 60e3) {
+        return json({ error: "La hora de salida debe estar entre la llegada y este momento." }, 422);
+      }
+      salidaAt = t;
+    }
+    const { error } = await db.from("visitantes").update({ salida_real_at: salidaAt.toISOString(), salida_por: yo.id })
       .eq("id", visita.id).is("salida_real_at", null);
     if (error) return json({ error: "No se pudo registrar la salida." }, 500);
-    return json({ ok: true, accion: "salida", salida_real_at: ahora.toISOString() });
+    return json({ ok: true, accion: "salida", salida_real_at: salidaAt.toISOString() });
   }
 
   const anfConCorreo = Boolean(visita.anfitriones?.correo);

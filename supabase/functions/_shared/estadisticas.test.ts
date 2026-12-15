@@ -38,4 +38,15 @@ ok("día hábil anterior al martes 17-nov con lunes festivo = viernes 13-nov", E
 ok("siguiente día hábil del viernes 13-nov con lunes festivo = martes 17-nov", E.siguienteDiaHabil("2026-11-13", F) === "2026-11-17");
 ok("semana laboral anterior al miércoles 11-nov = 2 al 6-nov", JSON.stringify(E.semanaLaboralAnterior(ahora)) === '{"desde":"2026-11-02","hasta":"2026-11-06"}');
 ok("días hábiles de noviembre 2026 con 16-nov festivo = 20", E.diasHabiles("2026-11-01", "2026-11-30", F) === 20);
+// Plazo para registrar salidas (v4.3.6): viernes 13-nov → martes 17-nov (2 días hábiles)
+const vie = v({ entrada: "2026-11-13T16:00:00Z", salida: "2026-11-13T19:00:00Z", llegada_at: "2026-11-13T16:05:00Z" });
+ok("plazo de salida del viernes 13-nov (2 días hábiles) = martes 17-nov", E.limiteSalida(vie, 2) === "2026-11-17");
+ok("plazo con lunes festivo = miércoles 18-nov", E.limiteSalida(vie, 2, F) === "2026-11-18");
+ok("martes 17-nov aún en plazo", !E.salidaVencida(vie, 2, new Set(), Date.parse("2026-11-17T23:00:00Z")));
+ok("miércoles 18-nov plazo vencido", E.salidaVencida(vie, 2, new Set(), Date.parse("2026-11-18T15:00:00Z")));
+const lun = Date.parse("2026-11-16T18:00:00Z"); // lunes 12:00 CDMX
+ok("en sitio ahora: visita de hoy dentro de su horario", E.enSitioAhora(v({ entrada: "2026-11-16T16:00:00Z", salida: "2026-11-16T20:00:00Z", llegada_at: "2026-11-16T16:05:00Z" }), lun));
+ok("en sitio ahora: viernes sin salida NO cuenta", !E.enSitioAhora(vie, lun));
+ok("en sitio ahora: visita de varios días sí cuenta", E.enSitioAhora(v({ entrada: "2026-11-13T16:00:00Z", salida: "2026-11-17T23:00:00Z", llegada_at: "2026-11-13T16:05:00Z" }), lun));
+ok("viernes sin salida = sin salida registrada", E.sinSalida(vie, lun));
 if (fallas) Deno.exit(1);

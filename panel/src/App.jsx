@@ -383,7 +383,7 @@ function SeccionMfa({ perfil }) {
       <p><strong>Verificación en dos pasos</strong> <span className={`pill ${estado ? 'ok' : 'aviso'}`}>{estado ? 'Activa' : 'Sin activar'}</span><br />
         <span className="small muted">{estado ? 'Al iniciar sesión se pide el código de Google Authenticator.' : 'Protege tu cuenta con un código de Google Authenticator.'}{obligatorio ? ' Tu rol la requiere.' : ''}</span></p>
       {activando ? <ActivarMfa onListo={() => { setActivando(false); cargar(); toast('Verificación en dos pasos activada.'); }} onCancelar={() => setActivando(false)} />
-        : !estado ? <button type="button" className="btn btn-secondary btn-compact" onClick={() => setActivando(true)}>Activar</button>
+        : !estado ? <button type="button" className="btn btn-secondary btn-compact btn-ga" onClick={() => setActivando(true)}><img src="/img/google-authenticator.png" alt="" className="ico-ga" aria-hidden="true" />Activar</button>
           : !obligatorio && <button type="button" className="btn btn-secondary btn-compact" onClick={async () => {
             if (!confirm('¿Desactivar la verificación en dos pasos?')) return;
             const { error } = await supabase.auth.mfa.unenroll({ factorId: estado.id });

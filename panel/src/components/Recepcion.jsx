@@ -5,6 +5,8 @@ import Escaner from './Escaner.jsx';
 import FichaVisita from './FichaVisita.jsx';
 import CalendarioRecepcion from './CalendarioRecepcion.jsx';
 import { Estado, Mensaje } from './ui.jsx';
+import { enSitioAhora } from '../../../supabase/functions/_shared/estadisticas.js';
+import { plazoSalidas, salidaVencida } from '../lib/salidas.js';
 
 export default function Recepcion({ paseInicial }) {
   const [sel, setSel] = useState(paseInicial);
@@ -12,12 +14,20 @@ export default function Recepcion({ paseInicial }) {
   const [folio, setFolio] = useState('');
   const [error, setError] = useState('');
   const [hoy, setHoy] = useState([]);
+  const [pendientesSalida, setPendientesSalida] = useState([]);
 
   const cargarHoy = useCallback(async () => {
     const { data } = await consultaVisitas({ desde: hoyCDMX(), hasta: hoyCDMX() },
       'folio, nombre_completo, empresa, persona_visita, entrada, salida, llegada_at, salida_real_at, estado_aprobacion, entrada_fuera_horario, cancelada_at, personas(estado_bloqueo)')
       .order('entrada', { ascending: true }).limit(300);
     setHoy(data ?? []);
+    // Salidas pendientes de días anteriores que aún están en plazo (v4.3.6)
+    const plazo = await plazoSalidas();
+    const { data: prev } = await consultaVisitas({ desde: hoyCDMX(-20) },
+      'folio, nombre_completo, empresa, persona_visita, entrada, salida, llegada_at, salida_real_at, estado_aprobacion, entrada_fuera_horario, cancelada_at, origen')
+      .not('llegada_at', 'is', null).is('salida_real_at', null).is('cancelada_at', null)
+      .lt('salida', `${hoyCDMX()}T00:00:00-06:00`).order('salida', { ascending: false }).limit(100);
+    setPendientesSalida((prev ?? []).filter((v) => (!v.origen || v.origen === 'formulario') && !salidaVencida(v, plazo.dias, plazo.festivos)));
   }, []);
   useEffect(() => { cargarHoy(); }, [cargarHoy]);
 
@@ -38,7 +48,7 @@ export default function Recepcion({ paseInicial }) {
     setFolio('');
   }
 
-  const enSitio = hoy.filter((v) => v.llegada_at && !v.salida_real_at).length;
+  const enSitio = hoy.filter((v) => enSitioAhora(v)).length;
   const pendientes = hoy.filter((v) => !v.llegada_at && Date.now() <= new Date(v.salida).getTime()).length;
 
   return (
@@ -65,6 +75,25 @@ export default function Recepcion({ paseInicial }) {
 
       <div className="recepcion-der">
       <CalendarioRecepcion onElegir={(f) => setSel({ folio: f, h: null })} />
+      {pendientesSalida.length > 0 && (
+        <section className="card recepcion-pendientes" aria-labelledby="pend-titulo">
+          <div className="hoy-head">
+            <h2 id="pend-titulo">Salidas pendientes</h2>
+            <p className="muted small">{pendientesSalida.length} de días anteriores; regístralas con su hora real</p>
+          </div>
+          <ul className="hoy-lista">
+            {pendientesSalida.map((v) => (
+              <li key={v.folio}>
+                <button type="button" className="hoy-item" aria-current={sel?.folio === v.folio} onClick={() => setSel({ folio: v.folio, h: null })}>
+                  <span className="hoy-hora">{new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', weekday: 'short', day: 'numeric' }).format(new Date(v.llegada_at))} · {fmtHora.format(new Date(v.llegada_at))}</span>
+                  <span className="hoy-datos"><strong>{v.nombre_completo}</strong><span className="muted small">{v.empresa}, visita a {v.persona_visita}</span></span>
+                  <Estado {...estadoVisita(v)} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="card recepcion-hoy" aria-labelledby="hoy-titulo">
         <div className="hoy-head">
           <h2 id="hoy-titulo">Visitas de hoy</h2>

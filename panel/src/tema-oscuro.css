@@ -25,7 +25,8 @@ html[data-tema="oscuro"] .pill.estado-programada { color: #7ECFF1; }
 html[data-tema="oscuro"] .pill.estado-curso { color: #111113; }
 html[data-tema="oscuro"] .pill.estado-concluida { background: #1D2934; }
 html[data-tema="oscuro"] .bitacora li { border-bottom: 1px solid #2C2C30; }
-html[data-tema="oscuro"] .pill.estado-sitio { color: #111113; }
+html[data-tema="oscuro"] .pill.estado-sitio { background: #1B3724; color: #84EBAE; }
+html[data-tema="oscuro"] .pill.estado-sin_salida { background: #371D1B; color: #EF8781; }
 html[data-tema="oscuro"] .pill.estado-esperada { background: #372D1B; color: #F4CD7B; }
 html[data-tema="oscuro"] .pill.estado-ausente { background: #371E1B; color: #E5938A; }
 html[data-tema="oscuro"] .escaner { background: #2A2A2E; }
@@ -70,6 +71,12 @@ html[data-tema="oscuro"] .lista-incidencias li.inc-aviso .inc-tipo { color: #F4D
 html[data-tema="oscuro"] .bit-pestana[aria-selected="true"] { color: #111113; }
 html[data-tema="oscuro"] .segmentado button[aria-checked="true"] { color: #111113; }
 html[data-tema="oscuro"] .config-item[aria-current="page"] { color: #111113; }
+html[data-tema="oscuro"] .kpi[data-tono="ok"] { background: #1B3724; }
+html[data-tema="oscuro"] .kpi[data-tono="ok"] .kpi-valor, html[data-tema="oscuro"] .kpi[data-tono="ok"] .kpi-texto { color: #81EEB2; }
+html[data-tema="oscuro"] .kpi[data-tono="alerta"] { border-color: #6F302A; background: #371D1B; }
+html[data-tema="oscuro"] .kpi[data-tono="alerta"] .kpi-valor, html[data-tema="oscuro"] .kpi[data-tono="alerta"] .kpi-texto { color: #EE8981; }
+html[data-tema="oscuro"] .salida-atrasada { border: 1px solid #6F302A; background: #1B1B1F; }
+html[data-tema="oscuro"] .salida-atrasada h3 { color: #EE8981; }
 
 /* ---------- Variables y piezas generales ---------- */
 html[data-tema="oscuro"] { color-scheme: dark; --hx-navy: #ECECEE; --hx-navy-deep: #FFFFFF; --hx-cyan-soft: #26262A; --hx-ink: #ECECEE; --hx-muted: #A1A1AA; --hx-line: #2C2C30; --hx-surface: #111113; --hx-white: #1B1B1F; --hx-error: #FF8A80; --hx-success: #5FD08D; --ring: 0 0 0 3px rgba(255, 255, 255, 0.35); }
@@ -131,7 +138,8 @@ html[data-tema="azul"] .pill.estado-programada { color: #7ECFF1; }
 html[data-tema="azul"] .pill.estado-curso { color: #0F1A2B; }
 html[data-tema="azul"] .pill.estado-concluida { background: #243342; }
 html[data-tema="azul"] .bitacora li { border-bottom: 1px solid #24344D; }
-html[data-tema="azul"] .pill.estado-sitio { color: #0F1A2B; }
+html[data-tema="azul"] .pill.estado-sitio { background: #21452D; color: #84EBAE; }
+html[data-tema="azul"] .pill.estado-sin_salida { background: #452421; color: #EF8781; }
 html[data-tema="azul"] .pill.estado-esperada { background: #453821; color: #F4CD7B; }
 html[data-tema="azul"] .pill.estado-ausente { background: #452521; color: #E5938A; }
 html[data-tema="azul"] .escaner { background: #1F5FD1; }
@@ -176,6 +184,12 @@ html[data-tema="azul"] .lista-incidencias li.inc-aviso .inc-tipo { color: #F4D37
 html[data-tema="azul"] .bit-pestana[aria-selected="true"] { color: #0F1A2B; }
 html[data-tema="azul"] .segmentado button[aria-checked="true"] { color: #0F1A2B; }
 html[data-tema="azul"] .config-item[aria-current="page"] { color: #0F1A2B; }
+html[data-tema="azul"] .kpi[data-tono="ok"] { background: #21452D; }
+html[data-tema="azul"] .kpi[data-tono="ok"] .kpi-valor, html[data-tema="azul"] .kpi[data-tono="ok"] .kpi-texto { color: #81EEB2; }
+html[data-tema="azul"] .kpi[data-tono="alerta"] { border-color: #6F302A; background: #452421; }
+html[data-tema="azul"] .kpi[data-tono="alerta"] .kpi-valor, html[data-tema="azul"] .kpi[data-tono="alerta"] .kpi-texto { color: #EE8981; }
+html[data-tema="azul"] .salida-atrasada { border: 1px solid #6F302A; background: #16233A; }
+html[data-tema="azul"] .salida-atrasada h3 { color: #EE8981; }
 
 /* ---------- Variables y piezas generales ---------- */
 html[data-tema="azul"] { color-scheme: dark; --hx-navy: #8FB6FF; --hx-navy-deep: #B5CEFF; --hx-cyan-soft: #1E2C42; --hx-ink: #E6EDF7; --hx-muted: #94A3B8; --hx-line: #24344D; --hx-surface: #0F1A2B; --hx-white: #16233A; --hx-error: #FF8A80; --hx-success: #5FD08D; --ring: 0 0 0 3px rgba(143, 182, 255, 0.45); }

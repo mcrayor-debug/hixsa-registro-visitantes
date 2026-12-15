@@ -23,6 +23,8 @@ export function estadoVisita(v, ahora = Date.now()) {
   if (v.salida_real_at) return { texto: 'Concluida', clave: 'concluida' };
   if (v.cancelada_at) return { texto: 'Cancelada', clave: 'cancelada' };
   if (v.llegada_at && v.origen && v.origen !== 'formulario') return { texto: 'Concluida (importada)', clave: 'concluida' };
+  // Llegó y su horario ya terminó sin salida registrada (v4.3.6): rojo; se puede registrar mientras corra el plazo
+  if (v.llegada_at && ahora > new Date(v.salida).getTime()) return { texto: 'Sin salida registrada', clave: 'sin_salida' };
   if (v.llegada_at) return { texto: v.entrada_fuera_horario ? 'En sitio (autorizada)' : 'En sitio', clave: 'sitio' };
   if (v.estado_aprobacion === 'rechazada') return { texto: 'Rechazada', clave: 'rechazada' };
   if (ahora > new Date(v.salida).getTime()) return { texto: 'Vencido sin uso', clave: 'ausente' };
@@ -54,6 +56,18 @@ export function parsearQR(texto) {
   return m ? { folio: m[0], h: null } : null;
 }
 
+/** Los últimos n meses (el actual primero): [{ id: 'mes:2026-12', ym: '2026-12', texto: 'Diciembre 2026' }]. */
+export function mesesRecientes(n = 12) {
+  const [y, m] = hoyCDMX().split('-').map(Number);
+  const fmt = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - i, 15));
+    const ym = d.toISOString().slice(0, 7);
+    const t = fmt.format(d).replace(' de ', ' ');
+    return { id: `mes:${ym}`, ym, texto: t.charAt(0).toUpperCase() + t.slice(1) };
+  });
+}
+
 export function rangoPeriodo(rango) {
   const hoy = hoyCDMX();
   const [y, m] = hoy.split('-').map(Number);
@@ -63,6 +77,10 @@ export function rangoPeriodo(rango) {
   if (rango === '7d') return { desde: hoyCDMX(-6), hasta: hoy };
   if (rango === '30d') return { desde: hoyCDMX(-29), hasta: hoy };
   if (rango === 'mes') return { desde: `${y}-${p2(m)}-01`, hasta: `${y}-${p2(m)}-${ultimo(y, m)}` };
+  if (/^mes:\d{4}-\d{2}$/.test(rango)) {
+    const [yy, mm] = rango.slice(4).split('-').map(Number);
+    return { desde: `${yy}-${p2(mm)}-01`, hasta: `${yy}-${p2(mm)}-${ultimo(yy, mm)}` };
+  }
   if (rango === 'mes-anterior') {
     const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
     return { desde: `${py}-${p2(pm)}-01`, hasta: `${py}-${p2(pm)}-${ultimo(py, pm)}` };

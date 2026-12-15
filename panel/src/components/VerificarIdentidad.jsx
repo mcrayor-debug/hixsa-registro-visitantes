@@ -28,9 +28,9 @@ export default function VerificarIdentidad({ solicitud, perfil, onResultado }) {
       <form onSubmit={confirmar} noValidate>
         {solicitud?.descripcion && <p className="muted">{solicitud.descripcion}</p>}
         <div className="field"><label htmlFor="vi-valor">{factor ? 'Código de Google Authenticator' : 'Tu contraseña'}</label>
-          <input id="vi-valor" type={factor ? 'text' : 'password'} inputMode={factor ? 'numeric' : undefined} autoComplete={factor ? 'one-time-code' : 'current-password'}
+          <div className={factor ? 'campo-ga' : undefined}>{factor && <img src="/img/google-authenticator.png" alt="" className="ico-ga" aria-hidden="true" />}<input id="vi-valor" type={factor ? 'text' : 'password'} inputMode={factor ? 'numeric' : undefined} autoComplete={factor ? 'one-time-code' : 'current-password'}
             className={factor ? 'codigo-mfa' : ''} maxLength={factor ? 6 : undefined} value={valor} autoFocus
-            onChange={(e) => setValor(factor ? e.target.value.replace(/\D/g, '') : e.target.value)} /></div>
+            onChange={(e) => setValor(factor ? e.target.value.replace(/\D/g, '') : e.target.value)} /></div></div>
         <p className="hint">Los archivos exportados llevan una marca con tu nombre y la fecha, y la exportación queda en la bitácora.</p>
         <Mensaje>{error}</Mensaje>
         <div className="dialog-actions">

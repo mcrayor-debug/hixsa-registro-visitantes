@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { consultaVisitas } from '../lib/supabase.js';
 import Dona from './Dona.jsx';
-import { diaCDMX, estadoVisita, fmtDia, horaCDMX, rangoPeriodo } from '../lib/formato.js';
+import { diaCDMX, estadoVisita, fmtDia, fmtFechaHora, horaCDMX, hoyCDMX, mesesRecientes, rangoPeriodo } from '../lib/formato.js';
+import { enSitioAhora, sinSalida } from '../../../supabase/functions/_shared/estadisticas.js';
+import { Estado } from './ui.jsx';
 
 // Paleta del Manual de Identidad Corporativa de HIXSA
 const AZUL = '#0047BA', CIAN = '#00A9E0', NARANJA = '#F38A00', AMARILLO = '#FFCD00';
@@ -26,6 +28,16 @@ export default function Tablero({ empresas = [], auditoria = false }) {
       .order('entrada', { ascending: true }).limit(5000)
       .then(({ data, error: e }) => { if (e) setError('No se pudieron cargar los datos.'); setFilas(data ?? []); });
   }, [periodo, empresa]);
+
+  // En sitio ahora y sin salida (v4.3.6): siempre del momento actual, sin importar el periodo elegido
+  const [abiertas, setAbiertas] = useState(null);
+  useEffect(() => {
+    consultaVisitas({ desde: hoyCDMX(-20), hasta: hoyCDMX(), empresa_visita_id: empresa || undefined }, 'folio, nombre_completo, empresa, persona_visita, entrada, salida, llegada_at, salida_real_at, cancelada_at, origen')
+      .not('llegada_at', 'is', null).is('salida_real_at', null).is('cancelada_at', null).order('llegada_at', { ascending: false }).limit(500)
+      .then(({ data }) => setAbiertas(data ?? []));
+  }, [empresa]);
+  const ahoraSitio = (abiertas ?? []).filter((v) => enSitioAhora(v));
+  const sinSalidaLista = (abiertas ?? []).filter((v) => sinSalida(v));
 
   const d = useMemo(() => {
     if (!filas) return null;
@@ -55,7 +67,6 @@ export default function Tablero({ empresas = [], auditoria = false }) {
       total: filas.length,
       empresas: new Set(filas.map((v) => v.empresa.toLowerCase())).size,
       asistencia: cerradas ? Math.round((llegaron.length / cerradas) * 100) : null,
-      enSitio: conEstado.filter((v) => v.est === 'sitio').length,
       duracion: duraciones.length ? (duraciones.reduce((a, b) => a + b, 0) / duraciones.length).toFixed(1) : null,
       porDia,
       porHora,
@@ -72,6 +83,12 @@ export default function Tablero({ empresas = [], auditoria = false }) {
         {PERIODOS.map(([id, texto]) => (
           <button key={id} type="button" className="chip-btn" aria-pressed={periodo === id} onClick={() => setPeriodo(id)}>{texto}</button>
         ))}
+        <label className="tablero-mes"><span className="sr-only">Mes</span>
+          <select value={periodo.startsWith('mes:') ? periodo : ''} onChange={(e) => e.target.value && setPeriodo(e.target.value)} aria-label="Elegir mes">
+            <option value="">Elegir mes…</option>
+            {mesesRecientes(12).map((m) => <option key={m.id} value={m.id}>{m.texto}</option>)}
+          </select>
+        </label>
       </div>
       {auditoria ? <p className="empresa-fija">Empresa a visitar: <strong>{empresas[0]?.nombre ?? 'HIXSA'}</strong></p> : (
         <div className="tablero-empresa-fila"><label className="tablero-empresa">
@@ -88,10 +105,27 @@ export default function Tablero({ empresas = [], auditoria = false }) {
           <div className="kpis">
             <Kpi valor={d.total} texto="visitas registradas" />
             <Kpi valor={d.asistencia === null ? '—' : `${d.asistencia} %`} texto="asistencia" nota="llegaron de las que ya debían llegar" />
-            <Kpi valor={d.enSitio} texto="en sitio ahora" />
+            <Kpi valor={abiertas ? ahoraSitio.length : '…'} texto="en sitio ahora" tono="ok" nota="dentro de su horario de visita" />
+            <Kpi valor={abiertas ? sinSalidaLista.length : '…'} texto="sin salida registrada" tono="alerta" nota="su horario ya terminó" />
             <Kpi valor={d.duracion === null ? '—' : `${d.duracion} h`} texto="duración real promedio" />
             <Kpi valor={d.empresas} texto="empresas distintas" />
           </div>
+
+          {abiertas && (ahoraSitio.length + sinSalidaLista.length > 0) && (
+            <section className="card abiertas" aria-labelledby="abiertas-titulo">
+              <h3 id="abiertas-titulo">Visitas con entrada y sin salida</h3>
+              <div className="tabla-wrap"><table className="tabla">
+                <thead><tr><th>Visitante</th><th>Visita a</th><th>Entró</th><th>Hasta</th><th>Estado</th></tr></thead>
+                <tbody>{[...ahoraSitio, ...sinSalidaLista].slice(0, 20).map((v) => {
+                  const est = estadoVisita(v);
+                  return (<tr key={v.folio}><td data-label="Visitante">{v.nombre_completo}<br /><span className="muted small">{v.empresa}</span></td>
+                    <td data-label="Visita a">{v.persona_visita}</td><td data-label="Entró">{fmtFechaHora.format(new Date(v.llegada_at))}</td>
+                    <td data-label="Hasta">{fmtFechaHora.format(new Date(v.salida))}</td><td data-label="Estado"><Estado texto={est.texto} clave={est.clave} /></td></tr>);
+                })}</tbody>
+              </table></div>
+              {ahoraSitio.length + sinSalidaLista.length > 20 && <p className="hint">Se muestran 20 de {ahoraSitio.length + sinSalidaLista.length}. La lista completa está en Consultas.</p>}
+            </section>
+          )}
 
           <div className="graficas">
             <Grafica titulo="Visitas por día" ancho>
@@ -142,9 +176,9 @@ export default function Tablero({ empresas = [], auditoria = false }) {
   );
 }
 
-function Kpi({ valor, texto, nota }) {
+function Kpi({ valor, texto, nota, tono }) {
   return (
-    <div className="card kpi">
+    <div className="card kpi" data-tono={tono}>
       <span className="kpi-valor">{valor}</span>
       <span className="kpi-texto">{texto}</span>
       {nota && <span className="hint">{nota}</span>}
