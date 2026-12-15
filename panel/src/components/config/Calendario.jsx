@@ -104,7 +104,7 @@ export default function Calendario({ esAdmin = false }) {
         <Mensaje>{horario.error}</Mensaje>
       </section>
     )}
-    <SalidasAlertas esAdmin={esAdmin} />
+    <SalidasAlertas esAdmin={esAdmin} parte="plazo" />
     <section className="card" aria-labelledby="cal-titulo">
       <div className="card-head">
         <div>

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { consultaVisitas } from '../lib/supabase.js';
 import Dona from './Dona.jsx';
-import { diaCDMX, estadoVisita, fmtDia, fmtFechaHora, horaCDMX, hoyCDMX, mesesRecientes, rangoPeriodo } from '../lib/formato.js';
+import { diaCDMX, estadoVisita, fmtDia, fmtFechaHora, horaCDMX, hoyCDMX, rangoPeriodo } from '../lib/formato.js';
+import SelectorMes from './SelectorMes.jsx';
 import { enSitioAhora, sinSalida } from '../../../supabase/functions/_shared/estadisticas.js';
 import { Estado } from './ui.jsx';
 
@@ -83,12 +84,7 @@ export default function Tablero({ empresas = [], auditoria = false }) {
         {PERIODOS.map(([id, texto]) => (
           <button key={id} type="button" className="chip-btn" aria-pressed={periodo === id} onClick={() => setPeriodo(id)}>{texto}</button>
         ))}
-        <label className="tablero-mes"><span className="sr-only">Mes</span>
-          <select className="chip-select" data-activo={periodo.startsWith('mes:') || undefined} value={periodo.startsWith('mes:') ? periodo : ''} onChange={(e) => e.target.value && setPeriodo(e.target.value)} aria-label="Elegir mes">
-            <option value="">Elegir mes…</option>
-            {mesesRecientes(12).map((m) => <option key={m.id} value={m.id}>{m.texto}</option>)}
-          </select>
-        </label>
+        <SelectorMes value={periodo.startsWith('mes:') ? periodo.slice(4) : ''} onChange={(ym) => setPeriodo(`mes:${ym}`)} />
       </div>
       {auditoria ? <p className="empresa-fija">Empresa a visitar: <strong>{empresas[0]?.nombre ?? 'HIXSA'}</strong></p> : (
         <div className="tablero-empresa-fila"><label className="tablero-empresa">

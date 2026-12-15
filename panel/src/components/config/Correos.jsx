@@ -5,6 +5,7 @@ import { mensajeError } from '../../lib/archivos.js';
 import { Mensaje, useToast } from '../ui.jsx';
 import { invocar } from '../../lib/supabase.js';
 import { esSuperadmin } from '../../lib/permisos.js';
+import SalidasAlertas from './SalidasAlertas.jsx';
 
 export default function Correos({ recargar, perfil }) {
   const [calendario, setCalendario] = useState('');
@@ -58,6 +59,7 @@ export default function Correos({ recargar, perfil }) {
     setError(''); toast('Configuración guardada.'); recargar(); revisarUsuarios([...lista, ...listaInt]);
   }
   return (
+    <>
     <section className="card" aria-labelledby="correos-titulo">
       <h2 id="correos-titulo">Correos, avisos y tolerancia</h2>
       <form onSubmit={guardar} noValidate className="form-config">
@@ -112,5 +114,7 @@ export default function Correos({ recargar, perfil }) {
         </div>
       )}
     </section>
+    <SalidasAlertas esAdmin={['superadmin', 'admin'].includes(perfil?.rol)} parte="alertas" />
+    </>
   );
 }

@@ -102,6 +102,8 @@ html[data-tema="oscuro"] .barra-inferior button[aria-current="page"] { color: #D
 html[data-tema="oscuro"] select.chip-select { color: #ECECEE; background-color: #1B1B1F; border-color: #3A3A40; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 html[data-tema="oscuro"] select.chip-select[data-activo] { color: #111113; background-color: #ECECEE; border-color: #ECECEE; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 html[data-tema="oscuro"] select.chip-select option { color: #ECECEE; background: #1B1B1F; }
+html[data-tema="oscuro"] .selector-mes-lista li[aria-selected="true"] { color: #111113; background: #ECECEE; }
+html[data-tema="oscuro"] .selector-mes-lista { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5); }
 /* Campos */
 html[data-tema="oscuro"] input, html[data-tema="oscuro"] select, html[data-tema="oscuro"] textarea { background: #151518; color: #ECECEE; border-color: #34343A; }
 html[data-tema="oscuro"] input::placeholder, html[data-tema="oscuro"] textarea::placeholder { color: #6F6F76; }
@@ -219,6 +221,8 @@ html[data-tema="azul"] .barra-inferior button[aria-current="page"] { color: #8FB
 html[data-tema="azul"] select.chip-select { color: #E6EDF7; background-color: #16233A; border-color: #2E4262; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 html[data-tema="azul"] select.chip-select[data-activo] { color: #FFFFFF; background-color: #1F5FD1; border-color: #1F5FD1; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 html[data-tema="azul"] select.chip-select option { color: #E6EDF7; background: #16233A; }
+html[data-tema="azul"] .selector-mes-lista li[aria-selected="true"] { color: #FFFFFF; background: #1F5FD1; }
+html[data-tema="azul"] .selector-mes-lista { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5); }
 /* Campos */
 html[data-tema="azul"] input, html[data-tema="azul"] select, html[data-tema="azul"] textarea { background: #122036; color: #E6EDF7; border-color: #2E4262; }
 html[data-tema="azul"] input::placeholder, html[data-tema="azul"] textarea::placeholder { color: #64748B; }

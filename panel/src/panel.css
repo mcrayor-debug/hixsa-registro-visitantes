@@ -917,3 +917,25 @@ select.chip-select option { color: #1F2937; background: #FFFFFF; font-weight: 50
 .salidas-wa legend { display: inline-flex; align-items: center; gap: 0.375rem; }
 .texto-ok { color: #0F6E3A; }
 .filtros-separador { width: 1px; height: 24px; margin: 0 0.25rem; background: var(--hx-line); align-self: center; flex: none; }
+
+/* =====================================================================
+   v4.3.8: lista de meses propia (redondeada) y alertas en Correos y avisos
+   ===================================================================== */
+.selector-mes { position: relative; flex: none; }
+.chip-mes { display: inline-flex; align-items: center; gap: 0.5rem; }
+.chip-mes-flecha { flex: none; transition: transform 0.15s; }
+.chip-mes[aria-expanded="true"] .chip-mes-flecha { transform: rotate(180deg); }
+.selector-mes-lista { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; min-width: 200px; max-height: 340px; overflow-y: auto;
+  margin: 0; padding: 6px; list-style: none; background: var(--hx-white); border: 1px solid var(--hx-line); border-radius: 16px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16); }
+.selector-mes-lista li { padding: 0.5rem 0.875rem; border-radius: 10px; font-size: 0.875rem; color: var(--hx-ink); cursor: pointer; white-space: nowrap; }
+.selector-mes-lista li:hover, .selector-mes-lista li:focus { background: var(--hx-cyan-soft); outline: none; }
+.selector-mes-lista li:focus-visible { box-shadow: var(--ring); }
+.selector-mes-lista li[aria-selected="true"] { background: var(--hx-navy); color: #FFFFFF; font-weight: 700; }
+.interruptor-alertas { padding: 0.75rem 0.875rem; border-radius: 12px; background: var(--hx-cyan-soft); margin-bottom: 0.5rem; }
+.interruptor-alertas > span { display: flex; flex-direction: column; gap: 0.125rem; }
+.salidas-plazo { max-width: 420px; }
+.salidas-plazo input[type="number"] { display: block; width: 7rem; min-height: 44px; padding: 0 0.75rem; border: 1.5px solid var(--hx-line);
+  border-radius: 12px; background: var(--hx-white); color: var(--hx-ink); font: inherit; margin: 0.25rem 0; }
+.salidas-plazo .hint { display: block; }
+.salidas-plazo .btn { justify-self: start; }

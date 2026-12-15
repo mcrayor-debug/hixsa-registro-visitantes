@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import SelectorMes from './SelectorMes.jsx';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { supabase, consultaVisitas, invocar } from '../lib/supabase.js';
-import { descargarCsv, fmtFechaHora, mesesRecientes } from '../lib/formato.js';
+import { descargarCsv, fmtFechaHora } from '../lib/formato.js';
 import { puedeExportar } from '../lib/permisos.js';
 import * as E from '../../../supabase/functions/_shared/estadisticas.js';
 import EnviarReporte from './EnviarReporte.jsx';
@@ -13,10 +14,17 @@ import { useToast } from './ui.jsx';
 
 const AZUL = '#0047BA', CIAN = '#00A9E0', NARANJA = '#F38A00';
 
+// Mes 'YYYY-MM' relativo a hoy (CDMX): 0 = este mes, -1 = mes anterior
+function mesRelativo(n) {
+  const [y, m] = E.hoyCDMX().split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 15)).toISOString().slice(0, 7);
+}
+
 export default function Reportes({ config, perfil, empresas = [] }) {
   const [tipo, setTipo] = useState('semanal');
   const [semana, setSemana] = useState(() => E.semanaDe(E.hoyCDMX()).desde);
   const [fechaMes, setFechaMes] = useState(() => E.hoyCDMX());
+  const [modoMes, setModoMes] = useState('este'); // 'este' | 'anterior' | 'elegido' (v4.3.8)
   const [detalle, setDetalle] = useState(false);
   const [empresa, setEmpresa] = useState('');
   const [visitas, setVisitas] = useState(null);
@@ -133,13 +141,9 @@ export default function Reportes({ config, perfil, empresas = [] }) {
           <button type="button" className="chip-btn chip-grupo" aria-pressed={tipo === 'mensual'} onClick={() => setTipo('mensual')}>Mensual</button>
           {tipo === 'mensual' && <>
             <span className="filtros-separador" aria-hidden="true" />
-            <button type="button" className="chip-btn" data-icono=""
-              onClick={() => setFechaMes((f) => { const [y, m] = f.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10); })}>Mes anterior</button>
-            <label className="tablero-mes"><span className="sr-only">Mes del reporte</span>
-              <select id="rp-mes" className="chip-select" data-activo value={fechaMes.slice(0, 7)} onChange={(e) => setFechaMes(`${e.target.value}-01`)}>
-                {(mesesRecientes(12).some((x) => x.ym === fechaMes.slice(0, 7)) ? mesesRecientes(12) : [{ ym: fechaMes.slice(0, 7), texto: fechaMes.slice(0, 7) }, ...mesesRecientes(12)])
-                  .map((x) => <option key={x.ym} value={x.ym}>{x.texto}</option>)}
-              </select></label>
+            <button type="button" className="chip-btn" data-icono="" aria-pressed={modoMes === 'este'} onClick={() => { setModoMes('este'); setFechaMes(`${mesRelativo(0)}-01`); }}>Este mes</button>
+            <button type="button" className="chip-btn" data-icono="" aria-pressed={modoMes === 'anterior'} onClick={() => { setModoMes('anterior'); setFechaMes(`${mesRelativo(-1)}-01`); }}>Mes anterior</button>
+            <SelectorMes id="rp-mes" etiqueta="Mes del reporte" value={modoMes === 'elegido' ? fechaMes.slice(0, 7) : ''} onChange={(ym) => { setModoMes('elegido'); setFechaMes(`${ym}-01`); }} />
           </>}
         </div>
         <div className="filtros-grid">

@@ -10,6 +10,7 @@
 // y existe el secreto CALLMEBOT_APIKEY, el aviso también sale automático por CallMeBot al número de recepción (opción B).
 // Un SUPERADMIN o ADMIN puede enviar una prueba desde el panel: { prueba: true, tipo: "alerta" | "recordatorio" | "whatsapp" },
 // o consultar si la llave de CallMeBot existe: { estado: true }.
+// v4.3.8: interruptor general alertas_salidas_habilitadas; la prueba sin pendientes manda un correo de ejemplo (solo a recepción).
 // =====================================================================
 import { json, leerJson, prepararPeticion } from "../_shared/http.ts";
 import { clienteServicio } from "../_shared/supabase.ts";
@@ -55,7 +56,7 @@ Deno.serve(async (req) => {
   }
 
   const { data: cfgData } = await db.from("configuracion").select(
-    "correo_recepcion, salida_plazo_dias, alerta_salidas_activa, alerta_salidas_hora, recordatorio_salidas_activo, recordatorio_salidas_hora, " +
+    "correo_recepcion, salida_plazo_dias, alertas_salidas_habilitadas, alerta_salidas_activa, alerta_salidas_hora, recordatorio_salidas_activo, recordatorio_salidas_hora, " +
     "alerta_salidas_supervisores, alerta_salidas_anfitriones, alerta_salidas_whatsapp, whatsapp_recepcion, whatsapp_boton",
   ).eq("id", 1).maybeSingle();
   const cfg = cfgData as V;
@@ -68,6 +69,11 @@ Deno.serve(async (req) => {
 
   // ¿Qué toca enviar en esta llamada?
   let tipos: Tipo[] = [];
+  // Interruptor general (v4.3.8): apagado, no sale ningún aviso automático (correo ni WhatsApp)
+  if (cfg.alertas_salidas_habilitadas === false) {
+    if (porCron) return json({ ok: true, omitido: "Alertas deshabilitadas." });
+    return json({ error: "Las alertas están apagadas (Configuración → Correos y avisos → Habilitar alertas)." }, 422);
+  }
   if (porCron) {
     if (!E.esDiaHabil(hoy, festivos)) return json({ ok: true, omitido: "Hoy no es día hábil." });
     if (cfg.alerta_salidas_activa && horaAhora >= String(cfg.alerta_salidas_hora).slice(0, 5)) tipos.push("alerta");
@@ -114,30 +120,41 @@ Deno.serve(async (req) => {
 
   for (const tipo of tipos) {
     // Alerta: hoy y días anteriores. Recordatorio: solo días anteriores (las de hoy ya se avisaron en la tarde).
-    const lista = tipo === "alerta" ? abiertas : abiertas.filter((v) => E.diaCDMX(v.salida) < hoy);
+    const lista = tipo === "alerta" ? [...abiertas] : abiertas.filter((v) => E.diaCDMX(v.salida) < hoy);
     // Se reserva el envío del día antes de mandar (evita duplicados si dos llamadas coinciden)
     if (porCron) {
       const { error: dup } = await db.from("alertas_salidas").insert({ fecha: hoy, tipo, visitas: lista.length });
       if (dup) { resultados[tipo] = "ya enviado"; continue; }
     }
-    if (!lista.length) { resultados[tipo] = 0; continue; }
+    // Prueba sin pendientes (v4.3.8): correo de ejemplo marcado PRUEBA, solo a recepción, con una visita ficticia
+    const ejemplo = !porCron && !lista.length;
+    if (!lista.length && !ejemplo) { resultados[tipo] = 0; continue; }
+    if (ejemplo) {
+      const dia = E.diaHabilAnterior(hoy, festivos);
+      lista.push({ folio: "PRUEBA", nombre_completo: "Visitante de ejemplo", empresa: "Empresa de ejemplo", persona_visita: "Anfitrión de ejemplo",
+        entrada: `${dia}T10:00:00-06:00`, salida: `${dia}T18:00:00-06:00`, llegada_at: `${dia}T10:05:00-06:00`, origen: "prueba" });
+    }
 
-    const titulo = tipo === "alerta"
+    const titulo = (ejemplo ? "PRUEBA · " : "") + (tipo === "alerta"
       ? `${lista.length} ${lista.length === 1 ? "visita sigue" : "visitas siguen"} sin salida registrada`
-      : `Recordatorio: ${lista.length} ${lista.length === 1 ? "visita quedó" : "visitas quedaron"} sin salida`;
+      : `Recordatorio: ${lista.length} ${lista.length === 1 ? "visita quedó" : "visitas quedaron"} sin salida`);
+    const avisoPrueba = ejemplo
+      ? `<p style="margin:0 0 12px;padding:10px 12px;border-radius:8px;background:#FFF4D6;color:#7A4B00"><b>Correo de ejemplo.</b> No hay salidas pendientes reales; la visita de abajo es ficticia y solo sirve para revisar el formato y el botón de WhatsApp.</p>`
+      : "";
     const nota = `<p style="margin:12px 0 0;color:#5B6B7F">Registra la salida con su hora real. Pasado el plazo de ${plazo} ${plazo === 1 ? "día hábil" : "días hábiles"}, la visita queda como <b>Sin salida registrada</b> en las estadísticas.</p>`;
     const textoWa = mensajeSalidas(lista, { plazo, festivos, titulo });
     const numeroWa = normalizarNumero(cfg.whatsapp_recepcion);
     const botonWa = cfg.whatsapp_boton && numeroWa ? ` ${botonCorreo(enlaceWhatsApp(numeroWa, textoWa), "Enviar por WhatsApp", "#1E9E57")}` : "";
     const cuerpo = (vs: V[], conAnf: boolean) =>
-      `<p style="margin:0 0 12px">${escapar(titulo)}${tipo === "alerta" ? ` (corte de las ${horaAhora} h)` : ""}.</p>${tabla(vs, plazo, festivos, conAnf)}${nota}
+      `${avisoPrueba}<p style="margin:0 0 12px">${escapar(titulo)}${tipo === "alerta" ? ` (corte de las ${horaAhora} h)` : ""}.</p>${tabla(vs, plazo, festivos, conAnf)}${nota}
        <p style="margin:16px 0 0">${botonCorreo(enlace, "Registrar salidas")}${conAnf ? botonWa : ""}</p>`;
 
-    const para = [...new Set([cfg.correo_recepcion.toLowerCase(), ...supervisores])];
+    const para = ejemplo ? [cfg.correo_recepcion.toLowerCase()] : [...new Set([cfg.correo_recepcion.toLowerCase(), ...supervisores])];
     const enviados: string[] = [];
     try {
       await enviarCorreo({ para, asunto: `${titulo} · HIXSA`, html: plantilla({ titulo, logo, cuerpo: cuerpo(lista, true) }) });
       enviados.push(...para);
+      if (ejemplo) { resultados[tipo] = 0; resultados.ejemplo = true; continue; }
       if (cfg.alerta_salidas_anfitriones) {
         const porAnf = new Map<string, V[]>();
         for (const v of lista) {

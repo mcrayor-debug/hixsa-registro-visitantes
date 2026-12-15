@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## 4.3.8 (diciembre 2026)
+
+### Cambios
+- **Alertas de salidas sin registrar** pasan de *Calendario laboral* a **Correos y avisos**, con el interruptor general **Habilitar alertas**. Apagado: no sale ningún aviso automático (correo, recordatorio ni WhatsApp por CallMeBot); la configuración se conserva y Recepción sigue mostrando *Salidas pendientes* con sus botones manuales.
+- El **plazo para registrar salidas** se queda en *Calendario laboral*, en su propio apartado.
+- **Enviar alerta de prueba** sin salidas pendientes: manda a recepción un correo de ejemplo marcado **PRUEBA**, con una visita ficticia y el botón de WhatsApp. No crea visitas ni cambia estadísticas.
+- **Reportes → Mensual:** *Este mes*, *Mes anterior* y *Elegir mes…*, igual que el Dashboard; solo el filtro activo queda en azul. *Mes anterior* siempre es el mes anterior a hoy.
+- **Lista de meses** (Dashboard y Reportes): lista propia con esquinas redondeadas, mes elegido en azul y manejo con teclado. En celular se conserva el selector del teléfono.
+
+### Base de datos
+- Migración `20261218_v4_3_8.sql`: columna `alertas_salidas_habilitadas` (encendida por defecto).
+
 ## 4.3.7 (diciembre 2026)
 
 ### Nuevo
