@@ -4,7 +4,7 @@ import re, colorsys, pathlib
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 FUENTES = [RAIZ / 'public/styles.css', RAIZ / 'panel/src/panel.css']
 # Partes que conservan sus colores: pie de página corporativo, QR, reporte del correo, logos
-EXCLUIR = re.compile(r'pie-|mfa-qr|reporte-marco|qr|logo-chip|pase-|bienvenida|form-area|\.panel\b|\.layout\b|cal-muestra|fortaleza')
+EXCLUIR = re.compile(r'pie-|mfa-qr|reporte-marco|qr|logo-chip|pase-|bienvenida|form-area|\.panel\b|\.layout\b|cal-muestra|fortaleza|chip-select')
 PROPS = re.compile(r'^(color|background|background-color|border|border-(top|right|bottom|left)(-color)?|border-color|outline(-color)?|fill|stroke|box-shadow)$')
 COLOR = re.compile(r'#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)')
 
@@ -101,6 +101,9 @@ FIJAS = """
 {T} .btn-secondary:hover {{ background: {sec_borde}; color: {sec_fg}; }}
 {T} .chip-btn[aria-pressed="true"], {T} .bit-pestana[aria-selected="true"], {T} .segmentado button[aria-checked="true"] {{ background: {tab_on_bg}; color: {tab_on_fg}; border-color: {tab_on_bg}; }}
 {T} .barra-inferior button[aria-current="page"] {{ color: {texto_marca}; background: {sec_bg}; }}
+{T} select.chip-select {{ color: {texto}; background-color: {card}; border-color: {sec_borde}; background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\"); }}
+{T} select.chip-select[data-activo] {{ color: {tab_on_fg}; background-color: {tab_on_bg}; border-color: {tab_on_bg}; background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\"); }}
+{T} select.chip-select option {{ color: {texto}; background: {card}; }}
 /* Campos */
 {T} input, {T} select, {T} textarea {{ background: {input_bg}; color: {texto}; border-color: {input_borde}; }}
 {T} input::placeholder, {T} textarea::placeholder {{ color: {placeholder}; }}

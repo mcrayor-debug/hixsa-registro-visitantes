@@ -1,5 +1,20 @@
 # Historial de versiones
 
+## 4.3.7 (diciembre 2026)
+
+### Nuevo
+- **WhatsApp, opción A (sin costo):** botón **Enviar por WhatsApp** en *Salidas pendientes* de Recepción y en el correo de alerta. Abre WhatsApp con el mensaje ya escrito hacia el número de recepción; lo envía una persona desde su propio WhatsApp. También **Copiar lista**.
+- **WhatsApp, opción B (automático, apagado por defecto):** avisos automáticos por CallMeBot al número de recepción junto con la alerta por correo. La llave va como secreto de Supabase (`CALLMEBOT_APIKEY`), nunca en la base ni en el panel. Botón **Enviar WhatsApp de prueba** y estado de la llave en la configuración. Si falla, se avisa a administración.
+- **Configuración → Calendario laboral → Salidas y alertas:** nuevo apartado WhatsApp (número de recepción y las dos opciones).
+
+### Cambios
+- **Dashboard y Reportes:** la lista de meses es una píldora como los demás filtros y queda en azul al elegir un mes; **Mes anterior** con el mismo estilo. En Reportes, *Mes anterior* y el mes pasan al renglón de *Semanal / Mensual*.
+- **Todo el panel:** campos con esquinas redondeadas.
+- **Código de Google Authenticator:** más grande, en negritas y espaciado.
+
+### Base de datos
+- Migración `20261217_v4_3_7.sql`: `whatsapp_recepcion` (solo dígitos, 10 a 15) y `whatsapp_boton`; habilita `alerta_salidas_whatsapp`.
+
 ## 4.3.6 (diciembre 2026)
 
 ### Nuevo

@@ -7,6 +7,9 @@ import CalendarioRecepcion from './CalendarioRecepcion.jsx';
 import { Estado, Mensaje } from './ui.jsx';
 import { enSitioAhora } from '../../../supabase/functions/_shared/estadisticas.js';
 import { plazoSalidas, salidaVencida } from '../lib/salidas.js';
+import { supabase } from '../lib/supabase.js';
+import { enlaceWhatsApp, mensajeSalidas, normalizarNumero } from '../../../supabase/functions/_shared/whatsapp.js';
+import { useToast } from './ui.jsx';
 
 export default function Recepcion({ paseInicial }) {
   const [sel, setSel] = useState(paseInicial);
@@ -15,6 +18,12 @@ export default function Recepcion({ paseInicial }) {
   const [error, setError] = useState('');
   const [hoy, setHoy] = useState([]);
   const [pendientesSalida, setPendientesSalida] = useState([]);
+  const [wa, setWa] = useState(null); // { numero, boton, plazo }
+  const toast = useToast();
+  useEffect(() => {
+    Promise.all([supabase.from('configuracion').select('whatsapp_recepcion, whatsapp_boton').eq('id', 1).maybeSingle(), plazoSalidas()])
+      .then(([{ data }, plazo]) => setWa({ numero: normalizarNumero(data?.whatsapp_recepcion), boton: data?.whatsapp_boton !== false, plazo }));
+  }, []);
 
   const cargarHoy = useCallback(async () => {
     const { data } = await consultaVisitas({ desde: hoyCDMX(), hasta: hoyCDMX() },
@@ -81,6 +90,19 @@ export default function Recepcion({ paseInicial }) {
             <h2 id="pend-titulo">Salidas pendientes</h2>
             <p className="muted small">{pendientesSalida.length} de días anteriores; regístralas con su hora real</p>
           </div>
+          {wa && (() => {
+            const texto = mensajeSalidas(pendientesSalida, { plazo: wa.plazo.dias, festivos: wa.plazo.festivos });
+            return (
+              <div className="pendientes-acciones">
+                {wa.boton && wa.numero && (
+                  <a className="btn btn-compact btn-wa" href={enlaceWhatsApp(wa.numero, texto)} target="_blank" rel="noopener noreferrer">
+                    <img src="/img/whatsapp.png" alt="" className="ico-wa" aria-hidden="true" />Enviar por WhatsApp</a>
+                )}
+                <button type="button" className="btn btn-secondary btn-compact" data-icono="copy"
+                  onClick={async () => { try { await navigator.clipboard.writeText(texto); toast('Lista copiada.'); } catch { toast('No se pudo copiar.'); } }}>Copiar lista</button>
+              </div>
+            );
+          })()}
           <ul className="hoy-lista">
             {pendientesSalida.map((v) => (
               <li key={v.folio}>

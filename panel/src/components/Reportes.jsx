@@ -131,19 +131,21 @@ export default function Reportes({ config, perfil, empresas = [] }) {
         <div className="filtros-rapidos" role="tablist" aria-label="Tipo de reporte">
           <button type="button" className="chip-btn chip-grupo" aria-pressed={tipo === 'semanal'} onClick={() => setTipo('semanal')}>Semanal</button>
           <button type="button" className="chip-btn chip-grupo" aria-pressed={tipo === 'mensual'} onClick={() => setTipo('mensual')}>Mensual</button>
+          {tipo === 'mensual' && <>
+            <span className="filtros-separador" aria-hidden="true" />
+            <button type="button" className="chip-btn" data-icono=""
+              onClick={() => setFechaMes((f) => { const [y, m] = f.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10); })}>Mes anterior</button>
+            <label className="tablero-mes"><span className="sr-only">Mes del reporte</span>
+              <select id="rp-mes" className="chip-select" data-activo value={fechaMes.slice(0, 7)} onChange={(e) => setFechaMes(`${e.target.value}-01`)}>
+                {(mesesRecientes(12).some((x) => x.ym === fechaMes.slice(0, 7)) ? mesesRecientes(12) : [{ ym: fechaMes.slice(0, 7), texto: fechaMes.slice(0, 7) }, ...mesesRecientes(12)])
+                  .map((x) => <option key={x.ym} value={x.ym}>{x.texto}</option>)}
+              </select></label>
+          </>}
         </div>
         <div className="filtros-grid">
           {tipo === 'semanal'
             ? <div className="field"><label htmlFor="rp-semana">Semana (lunes a viernes) que contiene</label><input id="rp-semana" type="date" value={semana} onChange={(e) => e.target.value && setSemana(e.target.value)} /></div>
-            : <div className="field"><label htmlFor="rp-mes">Mes</label>
-                <div className="mes-fila">
-                  <button type="button" className="btn btn-secondary btn-compact" data-icono="chevron-left"
-                    onClick={() => setFechaMes((f) => { const [y, m] = f.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10); })}>Mes anterior</button>
-                  <select id="rp-mes" value={fechaMes.slice(0, 7)} onChange={(e) => setFechaMes(`${e.target.value}-01`)}>
-                    {(mesesRecientes(12).some((x) => x.ym === fechaMes.slice(0, 7)) ? mesesRecientes(12) : [{ ym: fechaMes.slice(0, 7), texto: fechaMes.slice(0, 7) }, ...mesesRecientes(12)])
-                      .map((x) => <option key={x.ym} value={x.ym}>{x.texto}</option>)}
-                  </select>
-                </div></div>}
+            : null}
           {config?.modo_auditoria ? <p className="empresa-fija field">Empresa a visitar: <strong>{empresas[0]?.nombre ?? 'HIXSA'}</strong></p> : (
           <div className="field"><label htmlFor="rp-emp">Empresa a visitar</label>
             <select id="rp-emp" value={empresa} onChange={(e) => setEmpresa(e.target.value)}>

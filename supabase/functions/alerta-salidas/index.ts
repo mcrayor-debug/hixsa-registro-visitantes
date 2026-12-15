@@ -6,8 +6,10 @@
 //   · recordatorio → al día hábil siguiente (09:15 por defecto): visitas de días anteriores sin salida, aún en plazo
 // Cada una sale como máximo una vez por día (tabla alertas_salidas).
 // Destinatarios: correo de recepción (siempre); SUPERVISOR y anfitriones (opcionales; cada anfitrión, solo sus visitas).
-// WhatsApp queda pendiente: la columna existe pero no se puede encender hasta conectar WhatsApp Business.
-// Un SUPERADMIN o ADMIN puede enviar una prueba desde el panel: { prueba: true, tipo: "alerta" | "recordatorio" }.
+// WhatsApp (v4.3.7): el correo de recepción lleva el botón "Enviar por WhatsApp" (opción A) y, si está encendido
+// y existe el secreto CALLMEBOT_APIKEY, el aviso también sale automático por CallMeBot al número de recepción (opción B).
+// Un SUPERADMIN o ADMIN puede enviar una prueba desde el panel: { prueba: true, tipo: "alerta" | "recordatorio" | "whatsapp" },
+// o consultar si la llave de CallMeBot existe: { estado: true }.
 // =====================================================================
 import { json, leerJson, prepararPeticion } from "../_shared/http.ts";
 import { clienteServicio } from "../_shared/supabase.ts";
@@ -16,6 +18,7 @@ import { botonCorreo, EMAIL_RE, enviarCorreo, escapar, logoCorreo, plantilla } f
 import { cargarFestivos } from "../_shared/habiles.ts";
 import * as E from "../_shared/estadisticas.js";
 import { notificar } from "../_shared/notificaciones.ts";
+import { enlaceWhatsApp, mensajeSalidas, normalizarNumero } from "../_shared/whatsapp.js";
 
 // deno-lint-ignore no-explicit-any
 type V = any;
@@ -42,16 +45,18 @@ Deno.serve(async (req) => {
   const db = clienteServicio();
   const secreto = Deno.env.get("REPORTES_SECRETO") ?? "";
   const porCron = secreto.length >= 20 && req.headers.get("x-cron-secret") === secreto;
-  const p = await leerJson<{ prueba?: boolean; tipo?: string }>(req);
+  const p = await leerJson<{ prueba?: boolean; tipo?: string; estado?: boolean }>(req);
+  const llaveCallMeBot = Deno.env.get("CALLMEBOT_APIKEY") ?? "";
   if (!porCron) {
     const yo = await usuarioActivo(req, db);
     if (!yo || !(esSuperadmin(yo) || yo.rol === "admin")) return json({ error: "Solo SUPERADMIN o ADMIN pueden enviar una prueba." }, 403);
+    if (p?.estado) return json({ ok: true, callmebot_configurada: llaveCallMeBot.length >= 4 });
     if (!p?.prueba) return json({ error: "Solicitud inválida." }, 422);
   }
 
   const { data: cfgData } = await db.from("configuracion").select(
     "correo_recepcion, salida_plazo_dias, alerta_salidas_activa, alerta_salidas_hora, recordatorio_salidas_activo, recordatorio_salidas_hora, " +
-    "alerta_salidas_supervisores, alerta_salidas_anfitriones",
+    "alerta_salidas_supervisores, alerta_salidas_anfitriones, alerta_salidas_whatsapp, whatsapp_recepcion, whatsapp_boton",
   ).eq("id", 1).maybeSingle();
   const cfg = cfgData as V;
   if (!cfg) return json({ error: "Sin configuración." }, 500);
@@ -72,6 +77,13 @@ Deno.serve(async (req) => {
     const ya = new Set((hechos ?? []).map((h: { tipo: string }) => h.tipo));
     tipos = tipos.filter((t) => !ya.has(t));
     if (!tipos.length) return json({ ok: true, omitido: "Ya se envió hoy." });
+  } else if (p?.tipo === "whatsapp") {
+    // Prueba de CallMeBot: un mensaje corto, sin visitas
+    const numero = normalizarNumero(cfg.whatsapp_recepcion);
+    if (!numero) return json({ error: "Falta el número de WhatsApp de recepción." }, 422);
+    if (!llaveCallMeBot) return json({ error: "Falta el secreto CALLMEBOT_APIKEY en Supabase (ver la guía de despliegue)." }, 422);
+    const r = await enviarCallMeBot(numero, "*HIXSA · Registro de visitas*\nPrueba de avisos por WhatsApp: llegan correctamente.", llaveCallMeBot);
+    return r.ok ? json({ ok: true, whatsapp: true }) : json({ error: `CallMeBot no aceptó el mensaje: ${r.detalle}` }, 502);
   } else tipos = [p?.tipo === "recordatorio" ? "recordatorio" : "alerta"];
 
   if (!cfg.correo_recepcion || !EMAIL_RE.test(cfg.correo_recepcion)) {
@@ -114,9 +126,12 @@ Deno.serve(async (req) => {
       ? `${lista.length} ${lista.length === 1 ? "visita sigue" : "visitas siguen"} sin salida registrada`
       : `Recordatorio: ${lista.length} ${lista.length === 1 ? "visita quedó" : "visitas quedaron"} sin salida`;
     const nota = `<p style="margin:12px 0 0;color:#5B6B7F">Registra la salida con su hora real. Pasado el plazo de ${plazo} ${plazo === 1 ? "día hábil" : "días hábiles"}, la visita queda como <b>Sin salida registrada</b> en las estadísticas.</p>`;
+    const textoWa = mensajeSalidas(lista, { plazo, festivos, titulo });
+    const numeroWa = normalizarNumero(cfg.whatsapp_recepcion);
+    const botonWa = cfg.whatsapp_boton && numeroWa ? ` ${botonCorreo(enlaceWhatsApp(numeroWa, textoWa), "Enviar por WhatsApp", "#1E9E57")}` : "";
     const cuerpo = (vs: V[], conAnf: boolean) =>
       `<p style="margin:0 0 12px">${escapar(titulo)}${tipo === "alerta" ? ` (corte de las ${horaAhora} h)` : ""}.</p>${tabla(vs, plazo, festivos, conAnf)}${nota}
-       <p style="margin:16px 0 0">${botonCorreo(enlace, "Registrar salidas")}</p>`;
+       <p style="margin:16px 0 0">${botonCorreo(enlace, "Registrar salidas")}${conAnf ? botonWa : ""}</p>`;
 
     const para = [...new Set([cfg.correo_recepcion.toLowerCase(), ...supervisores])];
     const enviados: string[] = [];
@@ -136,6 +151,12 @@ Deno.serve(async (req) => {
           enviados.push(correo);
         }
       }
+      // Opción B: además del correo, WhatsApp automático por CallMeBot (si falla, el correo ya salió)
+      if (cfg.alerta_salidas_whatsapp && numeroWa && llaveCallMeBot) {
+        const r = await enviarCallMeBot(numeroWa, textoWa, llaveCallMeBot);
+        if (r.ok) enviados.push(`whatsapp:${numeroWa}`);
+        else await notificar(db, { tipo: "reporte", audiencia: "administracion", titulo: "No se pudo enviar el WhatsApp de salidas", detalle: r.detalle });
+      }
       if (porCron) await db.from("alertas_salidas").update({ destinatarios: enviados }).eq("fecha", hoy).eq("tipo", tipo);
       await notificar(db, { tipo: "salida", titulo: `${titulo}. Se avisó por correo.` });
       resultados[tipo] = lista.length;
@@ -148,3 +169,17 @@ Deno.serve(async (req) => {
   }
   return json({ ok: true, prueba: !porCron, resultados });
 });
+
+/** Opción B: CallMeBot (servicio externo gratuito para uso personal). La llave nunca sale del servidor. */
+async function enviarCallMeBot(numero: string, texto: string, llave: string): Promise<{ ok: boolean; detalle: string }> {
+  const url = `https://api.callmebot.com/whatsapp.php?phone=%2B${numero}&text=${encodeURIComponent(texto)}&apikey=${encodeURIComponent(llave)}`;
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const cuerpo = (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+    // CallMeBot responde 200 aun con errores; el texto dice si se encoló
+    const ok = r.ok && /queued|sent|enviad/i.test(cuerpo) && !/error|invalid|apikey/i.test(cuerpo.replace(/apikey is valid/i, ""));
+    return { ok, detalle: ok ? "" : cuerpo || `HTTP ${r.status}` };
+  } catch (e) {
+    return { ok: false, detalle: String(e).slice(0, 160) };
+  }
+}

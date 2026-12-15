@@ -84,7 +84,7 @@ export default function Tablero({ empresas = [], auditoria = false }) {
           <button key={id} type="button" className="chip-btn" aria-pressed={periodo === id} onClick={() => setPeriodo(id)}>{texto}</button>
         ))}
         <label className="tablero-mes"><span className="sr-only">Mes</span>
-          <select value={periodo.startsWith('mes:') ? periodo : ''} onChange={(e) => e.target.value && setPeriodo(e.target.value)} aria-label="Elegir mes">
+          <select className="chip-select" data-activo={periodo.startsWith('mes:') || undefined} value={periodo.startsWith('mes:') ? periodo : ''} onChange={(e) => e.target.value && setPeriodo(e.target.value)} aria-label="Elegir mes">
             <option value="">Elegir mes…</option>
             {mesesRecientes(12).map((m) => <option key={m.id} value={m.id}>{m.texto}</option>)}
           </select>
