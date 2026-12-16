@@ -264,7 +264,7 @@ Deno.serve(async (req) => {
             ${restringido ? `<p style="margin:0 0 12px;padding:10px 12px;background:#FBEAE8;border-radius:8px"><b>Visitante con acceso restringido.</b> Solo podrá entrar si apruebas la visita.</p>` : ""}
             ${tablaVisita}
             <p style="margin:18px 0 8px">¿Confirmas la visita?</p>
-            <p style="margin:0">${botonCorreo(enlace("aprobar"), "Aprobar visita")}${botonCorreo(enlace("rechazar"), "Rechazar", "#C0392B")}</p>
+            <p style="margin:0">${botonCorreo(enlace("aprobar"), "Aprobar visita", undefined, "aprobar")}${botonCorreo(enlace("rechazar"), "Rechazar", "#C0392B", "rechazar")}</p>
             <p style="margin:16px 0 0;font-size:13px;color:#5B6B7F">Sin tu aprobación, Recepción no registrará la entrada. El enlace es personal y de un solo uso.</p>
             ${enlaceCancelarAnf ? `<p style="margin:10px 0 0;font-size:13px"><a href="${escapar(enlaceCancelarAnf)}" style="color:#C0392B">Cancelar la visita</a> <span style="color:#5B6B7F">(si ya se aprobó y ya no se realizará)</span></p>` : ""}`,
         }),

@@ -27,7 +27,7 @@ const cambios = (b) => {
   return Object.keys(b.despues).filter((k) => !ignorar.has(k) && JSON.stringify(b.antes[k]) !== JSON.stringify(b.despues[k])).join(', ');
 };
 
-const TIPOS_INC = { fuera_horario: 'Fuera de horario', dispositivo_nuevo: 'Dispositivo nuevo', intento_fallido: 'Intento fallido', intentos_fallidos: 'Intentos fallidos', red: 'Red o Internet', aplicacion: 'Aplicación' };
+const TIPOS_INC = { fuera_horario: 'Fuera de horario', dispositivo_nuevo: 'Dispositivo nuevo', intento_fallido: 'Intento fallido', intentos_fallidos: 'Intentos fallidos', red: 'Red o Internet', aplicacion: 'Aplicación', correo: 'Correo', whatsapp: 'WhatsApp' };
 const SEVERIDAD = { critico: 'Sospechoso', aviso: 'Aviso', info: 'Informativo' };
 
 
@@ -160,7 +160,7 @@ function Incidencias({ f, setF }) {
   const { filas, total, pagina, setPagina } = usePaginado('incidencias', f, '*', f.extra ? (q) => q.eq('tipo', f.extra) : null);
   return (
     <>
-      <p className="muted small">Accesos fuera del horario de recepción o desde dispositivos nuevos, intentos fallidos de inicio de sesión, y errores de red o de la aplicación con su posible causa. Se conservan 90 días.</p>
+      <p className="muted small">Accesos fuera del horario de recepción o desde dispositivos nuevos, intentos fallidos de inicio de sesión, errores de red o de la aplicación, y correos o WhatsApp que no se pudieron enviar, con su posible causa. Se conservan 90 días.</p>
       <Filtros f={f} setF={setF}>
         <div className="field"><label>Tipo<select value={f.extra} onChange={(e) => setF({ ...f, extra: e.target.value })}>
           <option value="">Todos</option>{Object.entries(TIPOS_INC).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label></div>
@@ -168,11 +168,13 @@ function Incidencias({ f, setF }) {
       {filas === null ? <p className="muted">Cargando…</p> : !filas.length ? <p className="vacio">Sin incidencias en estas fechas.</p> : (
         <ul className="lista-incidencias">{filas.map((x) => (
           <li key={x.id} className={`inc-${x.severidad}`}>
-            <span className="inc-tipo">{SEVERIDAD[x.severidad]}<br /><span className="small">{TIPOS_INC[x.tipo] ?? x.tipo}</span></span>
+            <span className="inc-tipo">{x.severidad === 'critico' && ['correo', 'whatsapp'].includes(x.tipo) ? 'Crítico' : SEVERIDAD[x.severidad]}<br /><span className="small">{TIPOS_INC[x.tipo] ?? x.tipo}</span></span>
             <span className="inc-cuando small">{fmtFechaHora.format(new Date(x.created_at))}{x.correo ? <><br />{x.correo}</> : null}</span>
             <span><strong>{x.titulo}</strong>{x.causa && <><br /><span className="muted small">Posible causa: {x.causa}</span></>}
               {x.contexto?.dispositivo && <><br /><span className="muted small">{x.contexto.dispositivo}{x.contexto.ip ? ` · IP ${x.contexto.ip}` : ''}{x.contexto.seccion ? ` · ${x.contexto.seccion}` : ''}</span></>}
-              {x.detalle && <><br /><span className="muted small mono">{x.detalle}</span></>}</span>
+              {x.detalle && (x.detalle.length > 160
+                ? <details className="inc-detalle"><summary className="small">Ver respuesta completa</summary><span className="muted small mono">{x.detalle}</span></details>
+                : <><br /><span className="muted small mono">{x.detalle}</span></>)}</span>
           </li>
         ))}</ul>
       )}

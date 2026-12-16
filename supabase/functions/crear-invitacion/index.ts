@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
             <p style="margin:0 0 12px"><b>${escapar(cuando)}</b> · ${escapar(empresa.nombre)} · ${escapar(motivo)} · folio ${escapar(visita.folio)}</p>
             ${pideAnfitrion
               ? `<p style="margin:0 0 12px;padding:10px 12px;background:#FBEAE8;border-radius:8px"><b>Visitante con acceso restringido.</b> Solo podrá entrar si apruebas la visita.</p>
-                 <p style="margin:0">${botonCorreo(`${sitio}/aprobar.html?t=${token}&a=aprobar`, "Aprobar visita")}${botonCorreo(`${sitio}/aprobar.html?t=${token}&a=rechazar`, "Rechazar", "#C0392B")}</p>`
+                 <p style="margin:0">${botonCorreo(`${sitio}/aprobar.html?t=${token}&a=aprobar`, "Aprobar visita", undefined, "aprobar")}${botonCorreo(`${sitio}/aprobar.html?t=${token}&a=rechazar`, "Rechazar", "#C0392B", "rechazar")}</p>`
               : `<p style="margin:0;color:#5B6B7F">La visita ya está aprobada; no necesitas hacer nada.</p>`}
             ${enlaceCancelarAnf ? `<p style="margin:10px 0 0;font-size:13px"><a href="${escapar(enlaceCancelarAnf)}" style="color:#C0392B">Cancelar la visita</a></p>` : ""}`,
         }),

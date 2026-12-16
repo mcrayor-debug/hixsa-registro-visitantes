@@ -1,4 +1,6 @@
 // Envío de correo con la API de Resend (https://resend.com/docs/api-reference/emails/send-email).
+// v4.3.9: cada correo que no se puede enviar queda en Bitácora → Incidencias (tipo Correo).
+import { causaResend, registrarIncidencia, type Severidad } from "./incidencias.ts";
 export interface Adjunto {
   filename: string;
   content: string; // base64
@@ -13,14 +15,21 @@ export interface Correo {
   html: string;
   texto?: string;
   adjuntos?: Adjunto[];
+  /** Para la incidencia si el envío falla: qué correo era y qué tan grave es (por defecto, aviso). */
+  incidencia?: { titulo?: string; severidad?: Severidad };
 }
 
 export async function enviarCorreo(c: Correo): Promise<{ id: string }> {
   const key = Deno.env.get("RESEND_API_KEY");
-  if (!key) throw new Error("Falta RESEND_API_KEY.");
+  if (!key) {
+    await incidenciaCorreo(c, 0, "");
+    throw new Error("Falta RESEND_API_KEY.");
+  }
   const from = Deno.env.get("EMAIL_FROM") ?? "HIXSA Recepción <onboarding@resend.dev>";
 
-  const res = await fetch("https://api.resend.com/emails", {
+  let res: Response;
+  try {
+    res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -32,9 +41,31 @@ export async function enviarCorreo(c: Correo): Promise<{ id: string }> {
       text: c.texto,
       attachments: c.adjuntos,
     }),
-  });
-  if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    });
+  } catch (e) {
+    await incidenciaCorreo(c, 503, String(e));
+    throw e;
+  }
+  if (!res.ok) {
+    const cuerpo = (await res.text()).slice(0, 600);
+    await incidenciaCorreo(c, res.status, cuerpo);
+    throw new Error(`Resend ${res.status}: ${cuerpo.slice(0, 300)}`);
+  }
   return await res.json();
+}
+
+async function incidenciaCorreo(c: Correo, status: number, cuerpo: string) {
+  const { causa, config } = causaResend(status, cuerpo);
+  const destinos = [...c.para, ...(c.cc ?? [])];
+  await registrarIncidencia({
+    tipo: "correo",
+    severidad: config ? "critico" : (c.incidencia?.severidad ?? "aviso"),
+    titulo: c.incidencia?.titulo ?? `No se pudo enviar el correo «${c.asunto}»`,
+    causa,
+    detalle: `Para: ${destinos.join(", ")}${cuerpo ? ` · Respuesta: ${cuerpo}` : ""}`,
+    correo: destinos[0] ?? null,
+    contexto: { asunto: c.asunto, status },
+  });
 }
 
 export const escapar = (s: unknown): string =>
@@ -63,10 +94,18 @@ export function plantilla(o: { titulo: string; cuerpo: string; logo?: string }):
 </td></tr></table></td></tr></table></body></html>`;
 }
 
-/** Botón para correos (compatible con la mayoría de los clientes). */
-export const botonCorreo = (url: string, texto: string, color = "#0047BA") =>
-  `<a href="${escapar(url)}" style="display:inline-block;padding:12px 22px;margin:4px 8px 4px 0;background:${color};color:#FFFFFF;` +
-  `text-decoration:none;font-weight:700;border-radius:8px">${escapar(texto)}</a>`;
+/** Íconos de botón (PNG blancos en el sitio publicado: /img/correo/<nombre>.png). Gmail y Outlook no muestran SVG. */
+export type IconoCorreo = "salida" | "whatsapp" | "aprobar" | "rechazar" | "reporte" | "enlace";
+
+/** Botón para correos (compatible con la mayoría de los clientes), con ícono si hay sitio publicado. */
+export const botonCorreo = (url: string, texto: string, color = "#0047BA", icono?: IconoCorreo) => {
+  const sitio = (Deno.env.get("PUBLIC_SITE_URL") ?? "").replace(/\/$/, "");
+  const img = icono && sitio
+    ? `<img src="${escapar(`${sitio}/img/correo/${icono}.png`)}" width="18" height="18" alt="" style="display:inline-block;width:18px;height:18px;border:0;vertical-align:-3px;margin-right:8px">`
+    : "";
+  return `<a href="${escapar(url)}" style="display:inline-block;padding:12px 22px;margin:4px 8px 4px 0;background:${color};color:#FFFFFF;` +
+    `text-decoration:none;font-weight:700;border-radius:8px">${img}${escapar(texto)}</a>`;
+};
 
 /** Logo para correos: el configurado en el panel o el del sitio publicado. */
 // deno-lint-ignore no-explicit-any

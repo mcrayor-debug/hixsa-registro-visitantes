@@ -22,5 +22,5 @@ export const enlaceReporte = (id: string) => `${(Deno.env.get("PUBLIC_SITE_URL")
 
 /** Bloque del correo con el botón al reporte y la nota de seguridad. */
 export const botonReporte = (enlace: string) =>
-  `<p style="margin:20px 0 6px">${botonCorreo(enlace, "Ver reporte completo")}</p>
+  `<p style="margin:20px 0 6px">${botonCorreo(enlace, "Ver reporte completo", undefined, "reporte")}</p>
    <p style="margin:0;font-size:12px;color:#5B6B7F">Por seguridad, el detalle no viaja en el correo: se abre en el panel de visitas con tu usuario y contraseña. El enlace solo funciona para los destinatarios de este correo.</p>`;

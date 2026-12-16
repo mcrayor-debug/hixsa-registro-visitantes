@@ -11,7 +11,10 @@ import { supabase } from '../lib/supabase.js';
 import { enlaceWhatsApp, mensajeSalidas, normalizarNumero } from '../../../supabase/functions/_shared/whatsapp.js';
 import { useToast } from './ui.jsx';
 
-export default function Recepcion({ paseInicial }) {
+// v4.3.9: el botón de WhatsApp es un recordatorio A recepción; recepción no se lo manda a sí misma
+const RECUERDAN_A_RECEPCION = ['superadmin', 'admin', 'supervisor'];
+
+export default function Recepcion({ paseInicial, rol }) {
   const [sel, setSel] = useState(paseInicial);
   const [escaneando, setEscaneando] = useState(false);
   const [folio, setFolio] = useState('');
@@ -94,9 +97,9 @@ export default function Recepcion({ paseInicial }) {
             const texto = mensajeSalidas(pendientesSalida, { plazo: wa.plazo.dias, festivos: wa.plazo.festivos });
             return (
               <div className="pendientes-acciones">
-                {wa.boton && wa.numero && (
+                {wa.boton && wa.numero && RECUERDAN_A_RECEPCION.includes(rol) && (
                   <a className="btn btn-compact btn-wa" href={enlaceWhatsApp(wa.numero, texto)} target="_blank" rel="noopener noreferrer">
-                    <img src="/img/whatsapp.png" alt="" className="ico-wa" aria-hidden="true" />Enviar por WhatsApp</a>
+                    <img src="/img/whatsapp.png" alt="" className="ico-wa" aria-hidden="true" />Recordar a recepción por WhatsApp</a>
                 )}
                 <button type="button" className="btn btn-secondary btn-compact" data-icono="copy"
                   onClick={async () => { try { await navigator.clipboard.writeText(texto); toast('Lista copiada.'); } catch { toast('No se pudo copiar.'); } }}>Copiar lista</button>

@@ -59,7 +59,8 @@ export default function SalidasAlertas({ esAdmin, parte = 'alertas' }) {
       const r = await invocar('alerta-salidas', { prueba: true, tipo });
       if (tipo === 'whatsapp') { toast('WhatsApp de prueba enviado. Revisa el celular de recepción.'); return; }
       const n = r.resultados?.alerta ?? 0;
-      toast(n ? `Alerta de prueba enviada con ${n} ${n === 1 ? 'visita' : 'visitas'}.` : 'No hay visitas sin salida: se envió un correo de ejemplo marcado PRUEBA.');
+      toast(n ? `Alerta de prueba enviada con ${n} ${n === 1 ? 'visita' : 'visitas'}.`
+        : `No hay visitas sin salida: se envió un correo de ejemplo marcado PRUEBA a recepción${r.copia ? ` y la versión con el botón de WhatsApp a ${r.copia}` : ''}.`);
     } catch (e2) { setError(e2.message); } finally { setOcupado(false); }
   }
 
@@ -105,8 +106,8 @@ export default function SalidasAlertas({ esAdmin, parte = 'alertas' }) {
           <legend><img src="/img/whatsapp.png" alt="" className="ico-wa" aria-hidden="true" /> WhatsApp</legend>
           <div className="field"><label htmlFor="sa-wa">Número de WhatsApp de recepción</label>
             <input id="sa-wa" type="tel" inputMode="tel" placeholder="55 1234 5678" value={c.whatsapp_recepcion ?? ''} onChange={cambiar('whatsapp_recepcion')} />
-            <span className="hint">10 dígitos (México) o con lada de país.</span></div>
-          <label className="check"><input type="checkbox" checked={c.whatsapp_boton} onChange={cambiar('whatsapp_boton')} /><span>Botón “Enviar por WhatsApp” en Recepción y en el correo de alerta <span className="muted small">(lo envía una persona desde su WhatsApp; sin costo)</span></span></label>
+            <span className="hint">Celular de México: 10 dígitos (se guarda con 521, el formato que piden CallMeBot y WhatsApp). Otro país: con su lada.</span></div>
+          <label className="check"><input type="checkbox" checked={c.whatsapp_boton} onChange={cambiar('whatsapp_boton')} /><span>Botón “Recordar a recepción por WhatsApp” <span className="muted small">(lo ven ADMIN, SUPERADMIN y SUPERVISOR en Recepción y en su correo de alerta; lo envía una persona desde su WhatsApp, sin costo)</span></span></label>
           <label className="check"><input type="checkbox" checked={c.alerta_salidas_whatsapp} onChange={cambiar('alerta_salidas_whatsapp')} /><span>Avisos automáticos por CallMeBot <span className="muted small">(servicio externo gratuito solo para uso personal; puede dejar de funcionar sin aviso)</span></span></label>
           {esAdmin && <p className="small">Llave de CallMeBot en Supabase: {llave === null ? <span className="muted">sin consultar</span> : llave ? <strong className="texto-ok">configurada</strong> : <strong className="texto-peligro">no configurada (ver la guía de despliegue)</strong>}</p>}
         </fieldset>

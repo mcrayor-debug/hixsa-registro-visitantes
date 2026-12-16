@@ -1,5 +1,20 @@
 # Historial de versiones
 
+## 4.3.9 (diciembre 2026)
+
+### Nuevo
+- **Incidencias de correo y WhatsApp** (*Bitácora → Incidencias*, filtro *Correo* / *WhatsApp*): todo correo que no se pudo enviar (pases, invitaciones, aprobaciones, reportes, alertas) y todo aviso de CallMeBot rechazado, con la posible causa en lenguaje normal y la respuesta completa del servicio (*Ver respuesta completa*). Las críticas avisan en la campana a ADMIN y SUPERADMIN, una vez cada 30 minutos por la misma causa.
+- **Íconos en los botones de los correos:** *Registrar salidas*, *Recordar a recepción por WhatsApp*, *Aprobar visita*, *Rechazar* y *Ver reporte completo* (PNG blancos en `/img/correo/`).
+
+### Cambios
+- **Recordar a recepción por WhatsApp** (antes *Enviar por WhatsApp*): solo lo ven ADMIN, SUPERADMIN y SUPERVISOR, porque recepción se mandaría el aviso a sí misma. Recepción conserva la tarjeta y *Copiar lista*.
+- **Correo de alerta:** recepción recibe su versión sin el botón de WhatsApp; los supervisores reciben un correo aparte con el botón. La prueba sin pendientes manda además la versión de supervisores a quien la pulsó.
+- **Número de WhatsApp:** con 10 dígitos se guarda con **521** (formato que piden CallMeBot y WhatsApp para celulares de México).
+- **Errores de CallMeBot** traducidos con la acción a seguir (por ejemplo, *APIKey is invalid* → usar 521 o pedir una llave nueva).
+
+### Base de datos
+- Migración `20261219_v4_3_9.sql`: tipos de incidencia `correo` y `whatsapp`; detalle hasta 1 500 caracteres.
+
 ## 4.3.8 (diciembre 2026)
 
 ### Cambios

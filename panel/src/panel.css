@@ -939,3 +939,10 @@ select.chip-select option { color: #1F2937; background: #FFFFFF; font-weight: 50
   border-radius: 12px; background: var(--hx-white); color: var(--hx-ink); font: inherit; margin: 0.25rem 0; }
 .salidas-plazo .hint { display: block; }
 .salidas-plazo .btn { justify-self: start; }
+
+/* v4.3.9: detalle largo de incidencias (respuesta completa de Resend o CallMeBot) */
+.lista-incidencias li > span { min-width: 0; }
+.lista-incidencias .mono { font-weight: 400; font-size: 0.8125rem; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+.inc-detalle { margin-top: 0.25rem; }
+.inc-detalle summary { cursor: pointer; color: var(--hx-navy); font-weight: 600; }
+.inc-detalle > span { display: block; margin-top: 0.25rem; }

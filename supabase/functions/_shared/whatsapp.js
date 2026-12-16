@@ -6,10 +6,13 @@ import { diaCDMX, limiteSalida, TZ } from './estadisticas.js';
 const hhmm = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 const diaCorto = (ymd) => new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'short', day: 'numeric' }).format(new Date(`${ymd}T12:00:00Z`));
 
-/** Solo dígitos, con lada de país (10 dígitos sin lada → se asume México, 52). */
+/**
+ * Solo dígitos, con lada de país. 10 dígitos sin lada → celular de México con 521 (v4.3.9):
+ * CallMeBot registra los celulares mexicanos como +52 1 y WhatsApp abre el chat igual con ese formato.
+ */
 export function normalizarNumero(n) {
   const d = String(n ?? '').replace(/\D/g, '');
-  if (d.length === 10) return `52${d}`;
+  if (d.length === 10) return `521${d}`;
   return /^\d{11,15}$/.test(d) ? d : '';
 }
 

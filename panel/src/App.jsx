@@ -245,7 +245,7 @@ export default function App() {
                 <Proteccion key={tab} nombre={tab}>
                 <Suspense fallback={<p className="muted cargando">Cargando…</p>}>
                 <section id={`vista-${tab}`} role="tabpanel" className="panel-section">
-                  {tab === 'recepcion' && <Recepcion paseInicial={pase} />}
+                  {tab === 'recepcion' && <Recepcion paseInicial={pase} rol={perfil?.rol} />}
                   {tab === 'tablero' && <Tablero empresas={empresas} auditoria={config?.modo_auditoria} />}
                   {tab === 'consultas' && <Consultas config={config} perfil={perfil} empresas={empresas} />}
                   {tab === 'reportes' && <Reportes config={config} perfil={perfil} empresas={empresas} />}

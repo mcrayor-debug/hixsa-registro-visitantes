@@ -20,6 +20,7 @@ import { cargarFestivos } from "../_shared/habiles.ts";
 import * as E from "../_shared/estadisticas.js";
 import { notificar } from "../_shared/notificaciones.ts";
 import { enlaceWhatsApp, mensajeSalidas, normalizarNumero } from "../_shared/whatsapp.js";
+import { causaCallMeBot, registrarIncidencia } from "../_shared/incidencias.ts";
 
 // deno-lint-ignore no-explicit-any
 type V = any;
@@ -48,11 +49,13 @@ Deno.serve(async (req) => {
   const porCron = secreto.length >= 20 && req.headers.get("x-cron-secret") === secreto;
   const p = await leerJson<{ prueba?: boolean; tipo?: string; estado?: boolean }>(req);
   const llaveCallMeBot = Deno.env.get("CALLMEBOT_APIKEY") ?? "";
+  let correoPrueba = ""; // quien pulsa la prueba recibe la versión para supervisores (con el botón de WhatsApp)
   if (!porCron) {
     const yo = await usuarioActivo(req, db);
     if (!yo || !(esSuperadmin(yo) || yo.rol === "admin")) return json({ error: "Solo SUPERADMIN o ADMIN pueden enviar una prueba." }, 403);
     if (p?.estado) return json({ ok: true, callmebot_configurada: llaveCallMeBot.length >= 4 });
     if (!p?.prueba) return json({ error: "Solicitud inválida." }, 422);
+    correoPrueba = String(yo.email ?? "").toLowerCase();
   }
 
   const { data: cfgData } = await db.from("configuracion").select(
@@ -89,7 +92,11 @@ Deno.serve(async (req) => {
     if (!numero) return json({ error: "Falta el número de WhatsApp de recepción." }, 422);
     if (!llaveCallMeBot) return json({ error: "Falta el secreto CALLMEBOT_APIKEY en Supabase (ver la guía de despliegue)." }, 422);
     const r = await enviarCallMeBot(numero, "*HIXSA · Registro de visitas*\nPrueba de avisos por WhatsApp: llegan correctamente.", llaveCallMeBot);
-    return r.ok ? json({ ok: true, whatsapp: true }) : json({ error: `CallMeBot no aceptó el mensaje: ${r.detalle}` }, 502);
+    if (r.ok) return json({ ok: true, whatsapp: true });
+    const causa = causaCallMeBot(r.detalle);
+    await registrarIncidencia({ tipo: "whatsapp", severidad: "aviso", titulo: "Falló el WhatsApp de prueba (CallMeBot)", causa,
+      detalle: `Número: +${numero} · Respuesta: ${r.detalle}`, correo: correoPrueba || null }, db);
+    return json({ error: causa, detalle: r.detalle }, 502);
   } else tipos = [p?.tipo === "recordatorio" ? "recordatorio" : "alerta"];
 
   if (!cfg.correo_recepcion || !EMAIL_RE.test(cfg.correo_recepcion)) {
@@ -139,22 +146,33 @@ Deno.serve(async (req) => {
       ? `${lista.length} ${lista.length === 1 ? "visita sigue" : "visitas siguen"} sin salida registrada`
       : `Recordatorio: ${lista.length} ${lista.length === 1 ? "visita quedó" : "visitas quedaron"} sin salida`);
     const avisoPrueba = ejemplo
-      ? `<p style="margin:0 0 12px;padding:10px 12px;border-radius:8px;background:#FFF4D6;color:#7A4B00"><b>Correo de ejemplo.</b> No hay salidas pendientes reales; la visita de abajo es ficticia y solo sirve para revisar el formato y el botón de WhatsApp.</p>`
+      ? `<p style="margin:0 0 12px;padding:10px 12px;border-radius:8px;background:#FFF4D6;color:#7A4B00"><b>Correo de ejemplo.</b> No hay salidas pendientes reales; la visita de abajo es ficticia y solo sirve para revisar el formato.</p>`
       : "";
     const nota = `<p style="margin:12px 0 0;color:#5B6B7F">Registra la salida con su hora real. Pasado el plazo de ${plazo} ${plazo === 1 ? "día hábil" : "días hábiles"}, la visita queda como <b>Sin salida registrada</b> en las estadísticas.</p>`;
     const textoWa = mensajeSalidas(lista, { plazo, festivos, titulo });
     const numeroWa = normalizarNumero(cfg.whatsapp_recepcion);
-    const botonWa = cfg.whatsapp_boton && numeroWa ? ` ${botonCorreo(enlaceWhatsApp(numeroWa, textoWa), "Enviar por WhatsApp", "#1E9E57")}` : "";
-    const cuerpo = (vs: V[], conAnf: boolean) =>
-      `${avisoPrueba}<p style="margin:0 0 12px">${escapar(titulo)}${tipo === "alerta" ? ` (corte de las ${horaAhora} h)` : ""}.</p>${tabla(vs, plazo, festivos, conAnf)}${nota}
-       <p style="margin:16px 0 0">${botonCorreo(enlace, "Registrar salidas")}${conAnf ? botonWa : ""}</p>`;
+    // v4.3.9: el botón de WhatsApp es un recordatorio A recepción, así que solo va en el correo de supervisores
+    const botonWa = cfg.whatsapp_boton && numeroWa
+      ? ` ${botonCorreo(enlaceWhatsApp(numeroWa, textoWa), "Recordar a recepción por WhatsApp", "#1E9E57", "whatsapp")}` : "";
+    const cuerpo = (vs: V[], conWa: boolean) =>
+      `${avisoPrueba}<p style="margin:0 0 12px">${escapar(titulo)}${tipo === "alerta" ? ` (corte de las ${horaAhora} h)` : ""}.</p>${tabla(vs, plazo, festivos, true)}${nota}
+       <p style="margin:16px 0 0">${botonCorreo(enlace, "Registrar salidas", undefined, "salida")}${conWa ? botonWa : ""}</p>`;
 
-    const para = ejemplo ? [cfg.correo_recepcion.toLowerCase()] : [...new Set([cfg.correo_recepcion.toLowerCase(), ...supervisores])];
+    const recepcion = cfg.correo_recepcion.toLowerCase();
+    const supers = ejemplo
+      ? (correoPrueba && correoPrueba !== recepcion ? [correoPrueba] : [])
+      : supervisores.filter((c) => c !== recepcion);
+    const incidencia = { titulo: `No se pudo enviar ${tipo === "alerta" ? "la alerta" : "el recordatorio"} de salidas`, severidad: "critico" as const };
     const enviados: string[] = [];
     try {
-      await enviarCorreo({ para, asunto: `${titulo} · HIXSA`, html: plantilla({ titulo, logo, cuerpo: cuerpo(lista, true) }) });
-      enviados.push(...para);
-      if (ejemplo) { resultados[tipo] = 0; resultados.ejemplo = true; continue; }
+      await enviarCorreo({ para: [recepcion], asunto: `${titulo} · HIXSA`, html: plantilla({ titulo, logo, cuerpo: cuerpo(lista, false) }), incidencia });
+      enviados.push(recepcion);
+      if (supers.length) {
+        await enviarCorreo({ para: supers, asunto: `${titulo} · HIXSA`, html: plantilla({ titulo, logo, cuerpo: cuerpo(lista, true) }), incidencia });
+        enviados.push(...supers);
+      }
+      if (ejemplo) { resultados[tipo] = 0; resultados.ejemplo = true; resultados.copia = supers[0] ?? null; continue; }
+      const para = [recepcion, ...supers];
       if (cfg.alerta_salidas_anfitriones) {
         const porAnf = new Map<string, V[]>();
         for (const v of lista) {
@@ -172,7 +190,11 @@ Deno.serve(async (req) => {
       if (cfg.alerta_salidas_whatsapp && numeroWa && llaveCallMeBot) {
         const r = await enviarCallMeBot(numeroWa, textoWa, llaveCallMeBot);
         if (r.ok) enviados.push(`whatsapp:${numeroWa}`);
-        else await notificar(db, { tipo: "reporte", audiencia: "administracion", titulo: "No se pudo enviar el WhatsApp de salidas", detalle: r.detalle });
+        else await registrarIncidencia({ tipo: "whatsapp", severidad: "critico", titulo: "No se pudo enviar el WhatsApp automático de salidas",
+          causa: causaCallMeBot(r.detalle), detalle: `Número: +${numeroWa} · Respuesta: ${r.detalle}` }, db);
+      } else if (cfg.alerta_salidas_whatsapp && (!numeroWa || !llaveCallMeBot)) {
+        await registrarIncidencia({ tipo: "whatsapp", severidad: "aviso", titulo: "Avisos automáticos por WhatsApp activos, pero no se enviaron",
+          causa: !numeroWa ? "Falta el número de WhatsApp de recepción." : "Falta el secreto CALLMEBOT_APIKEY en Supabase. El correo sí salió." }, db);
       }
       if (porCron) await db.from("alertas_salidas").update({ destinatarios: enviados }).eq("fecha", hoy).eq("tipo", tipo);
       await notificar(db, { tipo: "salida", titulo: `${titulo}. Se avisó por correo.` });
@@ -180,7 +202,7 @@ Deno.serve(async (req) => {
     } catch (e) {
       console.error("alerta de salidas", e);
       if (porCron) await db.from("alertas_salidas").delete().eq("fecha", hoy).eq("tipo", tipo); // se reintenta en la siguiente llamada
-      await notificar(db, { tipo: "reporte", audiencia: "administracion", titulo: "No se pudo enviar la alerta de salidas", detalle: String(e).slice(0, 200) });
+      // El correo fallido ya quedó como incidencia (Bitácora → Incidencias) y avisó a administración
       return json({ error: "No se pudo enviar la alerta. Revisa la configuración de Resend." }, 502);
     }
   }
@@ -192,11 +214,11 @@ async function enviarCallMeBot(numero: string, texto: string, llave: string): Pr
   const url = `https://api.callmebot.com/whatsapp.php?phone=%2B${numero}&text=${encodeURIComponent(texto)}&apikey=${encodeURIComponent(llave)}`;
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-    const cuerpo = (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+    const cuerpo = (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1200);
     // CallMeBot responde 200 aun con errores; el texto dice si se encoló
     const ok = r.ok && /queued|sent|enviad/i.test(cuerpo) && !/error|invalid|apikey/i.test(cuerpo.replace(/apikey is valid/i, ""));
     return { ok, detalle: ok ? "" : cuerpo || `HTTP ${r.status}` };
   } catch (e) {
-    return { ok: false, detalle: String(e).slice(0, 160) };
+    return { ok: false, detalle: String(e).slice(0, 300) };
   }
 }

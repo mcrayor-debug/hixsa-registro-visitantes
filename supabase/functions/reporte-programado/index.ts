@@ -175,7 +175,8 @@ Deno.serve(async (req) => {
         html: plantilla({ titulo, logo, cuerpo }), creado_por: yoId,
         archivos: [{ nombre: `visitas_${rango.desde}_${rango.hasta}${envio.alcance === "todas" ? "_todas" : ""}.csv`, tipo: "text/csv", b64: base64Texto(csv(vs)) }],
       });
-      await enviarCorreo({ para: envio.para, asunto, html: plantilla({ titulo, logo, cuerpo: resumen + botonReporte(guardado.enlace) }) });
+      await enviarCorreo({ para: envio.para, asunto, html: plantilla({ titulo, logo, cuerpo: resumen + botonReporte(guardado.enlace) }),
+        incidencia: { titulo: `No se pudo enviar el reporte ${tipo} programado`, severidad: "critico" } });
       await db.from("bitacora_reportes").insert({ origen: porCron ? "programado" : "panel", destinatarios: envio.para,
         filtros: { tipo, alcance: envio.alcance, ...rango }, total_registros: vs.length, reporte_id: guardado.id });
       resultados.push({ alcance: envio.alcance, total: vs.length, para: envio.para, id: guardado.id });
